@@ -314,6 +314,26 @@ def export_case(case_id: str, user: User = Depends(require_roles("analyst", "adm
     return PlainTextResponse("\n".join(lines), media_type="text/plain")
 
 
+@router.get("/kyc")
+def list_kyc(user: User = Depends(require_roles("analyst", "admin", "coach")), db: Session = Depends(get_db)):
+    from app.models.entities import KycProfile
+
+    rows = db.query(KycProfile).all()
+    return {
+        "items": [
+            {
+                "user_id": row.user_id,
+                "legal_name": row.legal_name,
+                "city": row.city,
+                "review_status": row.review_status,
+                "synthetic": True,
+            }
+            for row in rows
+        ],
+        "note": "Synthetic profiles only. Immigration documents are not collected.",
+    }
+
+
 @router.get("/watchlist")
 def watchlist(user: User = Depends(require_roles("analyst", "admin")), db: Session = Depends(get_db)):
     from app.models.entities import WatchlistEntry

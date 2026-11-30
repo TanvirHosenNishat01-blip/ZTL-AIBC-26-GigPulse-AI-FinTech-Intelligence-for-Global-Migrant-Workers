@@ -29,14 +29,41 @@ function useLoad<T>(path: string | null) {
 
 export function Landing() {
   return (
-    <Panel title="From gig earnings to financial-crime intelligence">
-      <p className="max-w-2xl text-lg">GigPulse is an independent research prototype for immigrant gig workers. It calculates true net income, forecasts hourly earnings, builds a rested work week, and scores synthetic financial events. It does not move money and it is not a LEADS product.</p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <a className="rounded bg-pine px-3 py-2 text-white" href="/demo-user">Worker demo</a>
-        <a className="rounded bg-sea px-3 py-2 text-white" href="/demo-analyst">Analyst demo</a>
-        <a className="rounded border border-ink px-3 py-2" href="/demo-admin">Admin demo</a>
-      </div>
-    </Panel>
+    <div className="min-h-screen bg-[#F5F7FA] text-[#0F172A]">
+      <header className="flex items-center justify-between px-6 py-4">
+        <p className="text-lg font-semibold text-[#12304A]">GigPulse</p>
+        <a className="text-sm text-[#087F8C]" href="/docs">Documentation</a>
+      </header>
+      <main className="mx-auto max-w-5xl px-6 pb-16">
+        <p className="text-sm text-[#475569]">Research prototype · synthetic data · not a LEADS product</p>
+        <h1 className="mt-3 max-w-3xl text-4xl font-semibold text-[#12304A]">Work smarter. Earn better. Stay financially secure.</h1>
+        <p className="mt-3 max-w-2xl text-lg text-[#475569]">AI-powered income intelligence and financial risk management for immigrant gig workers.</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a className="rounded bg-[#12304A] px-4 py-2 text-white" href="/demo-user">Explore worker demo</a>
+          <a className="rounded bg-[#087F8C] px-4 py-2 text-white" href="/demo-analyst">Explore RiskShield</a>
+        </div>
+        <section className="mt-10 grid gap-4 md:grid-cols-4">
+          {[
+            ["Income intelligence", "True net pay after fees, costs, and a tax reserve."],
+            ["Shift optimization", "A rested week from the OR-Tools planner."],
+            ["Financial risk protection", "Rules, a random forest, and an isolation forest."],
+            ["Cross-border planning", "Simulated remittance quotes. No money is sent."],
+          ].map(([title, body]) => (
+            <article key={title} className="rounded-xl border border-[#E2E8F0] bg-white p-4"><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm text-[#475569]">{body}</p></article>
+          ))}
+        </section>
+        <section className="mt-10">
+          <h2 className="text-xl font-semibold">How it works</h2>
+          <p className="mt-2 text-[#475569]">Connect earnings, analyze income, optimize work, then monitor synthetic financial risk.</p>
+        </section>
+        <section className="mt-8 grid gap-3 md:grid-cols-3">
+          <a className="rounded-xl border bg-white p-4" href="/demo-user"><h2 className="font-semibold">Worker demo</h2><p className="text-sm text-[#475569]">Amina Rahman’s seeded earnings.</p></a>
+          <a className="rounded-xl border bg-white p-4" href="/demo-analyst"><h2 className="font-semibold">Risk analyst demo</h2><p className="text-sm text-[#475569]">Score a synthetic transfer and open a case.</p></a>
+          <a className="rounded-xl border bg-white p-4" href="/demo-admin"><h2 className="font-semibold">Administrator demo</h2><p className="text-sm text-[#475569]">Users, rules, and the audit chain.</p></a>
+        </section>
+      </main>
+      <footer className="border-t px-6 py-4 text-sm text-[#475569]">Independent educational prototype. No bank integration and no LEADS endorsement.</footer>
+    </div>
   );
 }
 
@@ -425,36 +452,151 @@ export function Transactions() {
 
 export function Alerts() {
   const { token } = useAuth();
-  const { data, error } = useLoad<{ items: Array<Record<string, string | number>> }>(token ? "/api/v1/alerts" : null);
-  return <Panel title="Alerts">{error && <ErrorText error={error} />}<ul>{(data?.items || []).map((row) => <li key={String(row.id)}>{row.severity} · score {row.risk_score} · {row.status}</li>)}</ul></Panel>;
+  const { data, error, loading, reload } = useLoad<{ items: Array<Record<string, string | number>> }>(token ? "/api/v1/alerts" : null);
+  const [severity, setSeverity] = useState("all");
+  const [message, setMessage] = useState("");
+  const rows = (data?.items || []).filter((row) => severity === "all" || row.severity === severity);
+  async function openCase(alertId: string) {
+    const created = await api<{ id: string }>("/api/v1/cases", { method: "POST", body: JSON.stringify({ alert_id: alertId, title: "Investigation from selected alert" }) }, token);
+    setMessage(`Case ${created.id} opened for alert ${alertId}.`);
+    await reload();
+  }
+  return (
+    <Panel title="Fraud alerts">
+      {error && <ErrorText error={error} />}
+      {loading && <p>Loading alerts…</p>}
+      <label className="text-sm">Severity <select value={severity} onChange={(event) => setSeverity(event.target.value)} className="ml-2 rounded border px-2 py-1"><option value="all">All</option><option value="high">High</option><option value="medium">Medium</option><option value="critical">Critical</option></select></label>
+      {!loading && rows.length === 0 && <p className="mt-3">No alerts match this filter.</p>}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="text-[#475569]"><th>When</th><th>Severity</th><th>Score</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={String(row.id)} className="border-t border-[#E2E8F0]">
+                <td className="py-2">{String(row.created_at).slice(0, 16)}</td>
+                <td>{row.severity}</td>
+                <td>{row.risk_score}</td>
+                <td>{row.status}</td>
+                <td><button type="button" className="rounded border px-2 py-1" onClick={() => openCase(String(row.id))}>Create case</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {message && <p className="mt-2 text-sm">{message}</p>}
+    </Panel>
+  );
 }
 
 export function Cases() {
   const { token } = useAuth();
   const alerts = useLoad<{ items: Array<Record<string, string>> }>(token ? "/api/v1/alerts" : null);
   const cases = useLoad<{ items: Array<Record<string, string | boolean>> }>(token ? "/api/v1/cases" : null);
+  const [alertId, setAlertId] = useState("");
+  const [active, setActive] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  async function openCase() {
-    const alert = alerts.data?.items?.[0];
-    if (!alert) return;
+  const [info, setInfo] = useState("");
+  async function createCase() {
+    setError("");
+    const id = alertId || alerts.data?.items?.[0]?.id;
+    if (!id) { setError("Choose an alert first."); return; }
     try {
-      await api("/api/v1/cases", { method: "POST", body: JSON.stringify({ alert_id: alert.id, title: "Analyst review" }) }, token);
-      await api(`/api/v1/cases`, { method: "GET" }, token);
+      const created = await api<{ id: string }>("/api/v1/cases", { method: "POST", body: JSON.stringify({ alert_id: id, title: "Selected alert investigation" }) }, token);
+      setActive(created.id);
+      setInfo(`Opened ${created.id}.`);
+      await cases.reload();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not open a case");
     }
   }
-  return <Panel title="Cases">{(alerts.error || cases.error) && <ErrorText error={alerts.error || cases.error} />}{error && <ErrorText error={error} />}<button type="button" className="rounded bg-ink px-3 py-1 text-paper" onClick={openCase}>Open a case for the newest alert</button><ul className="mt-3">{(cases.data?.items || []).map((row) => <li key={String(row.id)}>{row.title}: {row.status}. Ground truth flag: {String(row.used_as_ground_truth)}</li>)}</ul></Panel>;
+  async function addNote() {
+    if (!active || !note.trim()) return;
+    await api(`/api/v1/cases/${active}/notes`, { method: "POST", body: JSON.stringify({ body: note }) }, token);
+    setNote("");
+    setInfo("Note saved.");
+  }
+  async function move(status: string, decision: string) {
+    if (!active) return;
+    const updated = await api<{ status: string }>(`/api/v1/cases/${active}`, { method: "PATCH", body: JSON.stringify({ status, decision }) }, token);
+    setInfo(`Status is now ${updated.status}.`);
+    await cases.reload();
+  }
+  const groups = ["new", "under_review", "escalated", "false_positive", "confirmed_issue", "closed"];
+  return (
+    <Panel title="Investigations">
+      {(alerts.error || cases.error) && <ErrorText error={alerts.error || cases.error} />}
+      {error && <ErrorText error={error} />}
+      <div className="flex flex-wrap gap-2">
+        <select aria-label="Alert" value={alertId} onChange={(event) => setAlertId(event.target.value)} className="rounded border px-2 py-1">
+          <option value="">Select an alert</option>
+          {(alerts.data?.items || []).map((row) => <option key={row.id} value={row.id}>{row.severity} · {row.risk_score} · {row.id.slice(0, 8)}</option>)}
+        </select>
+        <button type="button" className="rounded bg-[#12304A] px-3 py-1 text-white" onClick={createCase}>Create case</button>
+      </div>
+      <div className="mt-4 grid gap-3 md:grid-cols-3">
+        {groups.map((status) => (
+          <section key={status}>
+            <h2 className="text-sm font-semibold uppercase text-[#475569]">{status.replaceAll("_", " ")}</h2>
+            <ul>{(cases.data?.items || []).filter((row) => row.status === status).map((row) => <li key={String(row.id)}><button type="button" className="text-left text-sm underline" onClick={() => setActive(String(row.id))}>{row.title}</button></li>)}</ul>
+          </section>
+        ))}
+      </div>
+      {active && (
+        <div className="mt-4 rounded border border-[#E2E8F0] p-3">
+          <p className="text-sm">Selected case {active}. Decisions are not used as model ground truth.</p>
+          <textarea aria-label="Investigation note" value={note} onChange={(event) => setNote(event.target.value)} className="mt-2 w-full rounded border px-2 py-1" />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button type="button" className="rounded border px-2 py-1" onClick={addNote}>Save note</button>
+            <button type="button" className="rounded border px-2 py-1" onClick={() => move("under_review", "Review started.")}>Under review</button>
+            <button type="button" className="rounded border px-2 py-1" onClick={() => move("false_positive", "Legitimate activity in the synthetic demo.")}>Resolve as legitimate</button>
+            <button type="button" className="rounded border px-2 py-1" onClick={() => move("closed", "Closed after review.")}>Close</button>
+          </div>
+        </div>
+      )}
+      {info && <p className="mt-2 text-sm">{info}</p>}
+    </Panel>
+  );
 }
 
 export function Rules() {
-  const { data, error } = useLoad<{ items: Array<Record<string, string | number | boolean>> }>("/api/v1/rules");
-  return <Panel title="Rule engine">{error && <ErrorText error={error} />}<ul>{(data?.items || []).map((row) => <li key={String(row.id)}>{row.name} · v{row.version} · weight {row.weight} · {row.active ? "active" : "off"}</li>)}</ul></Panel>;
+  const { data, error, loading } = useLoad<{ items: Array<Record<string, string | number | boolean | Record<string, unknown>>> }>("/api/v1/rules");
+  const [query, setQuery] = useState("");
+  const rows = (data?.items || []).filter((row) => String(row.name).toLowerCase().includes(query.toLowerCase()));
+  return (
+    <Panel title="Rule engine">
+      {error && <ErrorText error={error} />}
+      {loading && <p>Loading rules…</p>}
+      {!loading && !error && rows.length === 0 && <p>No rules matched. An administrator demo can confirm the rule catalog is seeded.</p>}
+      <input aria-label="Search rules" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search rules" className="mb-3 rounded border px-2 py-1" />
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="text-[#475569]"><th>Name</th><th>Version</th><th>Severity</th><th>Weight</th><th>Active</th></tr></thead>
+          <tbody>{rows.map((row) => <tr key={String(row.id)} className="border-t"><td className="py-2">{String(row.name)}<p className="text-xs text-[#475569]">{String(row.description)}</p></td><td>{String(row.version)}</td><td>{String(row.severity)}</td><td>{String(row.weight)}</td><td>{row.active ? "Yes" : "No"}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </Panel>
+  );
 }
 
 export function Models() {
-  const { data, error } = useLoad<{ items: Array<Record<string, string>> }>("/api/v1/models");
-  return <Panel title="Model registry">{error && <ErrorText error={error} />}<ul>{(data?.items || []).map((row) => <li key={String(row.id)}>{row.task}: {row.algorithm} ({row.status})</li>)}</ul></Panel>;
+  const { data, error, loading } = useLoad<{ items: Array<{ id: string; task: string; algorithm: string; status: string; sha256: string; metrics: Record<string, unknown>; feature_schema: string[] }> }>("/api/v1/models");
+  return (
+    <Panel title="Model registry">
+      {error && <ErrorText error={error} />}
+      {loading && <p>Loading the registry…</p>}
+      {!loading && (data?.items || []).length === 0 && <p>No champion is registered yet. Train artifacts must be present at startup.</p>}
+      <div className="grid gap-3 md:grid-cols-2">
+        {(data?.items || []).map((row) => (
+          <article key={row.id} className="rounded-xl border border-[#E2E8F0] p-3">
+            <h2 className="font-semibold">{row.task}: {row.algorithm}</h2>
+            <p className="text-sm text-[#475569]">Status {row.status}. Features {row.feature_schema?.length ?? 0}. Hash {row.sha256?.slice(0, 12)}.</p>
+            <p className="text-sm">Promotion stays on the server for administrators. This card is read-only.</p>
+          </article>
+        ))}
+      </div>
+    </Panel>
+  );
 }
 
 export function Research() {
@@ -504,11 +646,33 @@ export function Watch() {
 }
 
 export function Aml({ userId }: { userId?: string }) {
-  const { token } = useAuth();
-  const me = useLoad<{ id: string }>(token ? "/api/v1/auth/me" : null);
-  const id = userId || me.data?.id;
+  const { token, role } = useAuth();
+  const staff = role === "analyst" || role === "admin";
+  const me = useLoad<{ id: string }>(token && !staff ? "/api/v1/auth/me" : null);
+  const catalog = useLoad<{ items: Array<{ user_id: string; legal_name: string }> }>(token && staff ? "/api/v1/kyc" : null);
+  const [picked, setPicked] = useState("");
+  const id = userId || picked || (staff ? catalog.data?.items?.[0]?.user_id : me.data?.id);
   const profile = useLoad<Record<string, unknown>>(id ? `/api/v1/kyc/${id}` : null);
-  return <Panel title="AML-inspired profile">{profile.error && <ErrorText error={profile.error} />}<p>Completeness {String(profile.data?.completeness ?? "—")}. Status {String(profile.data?.review_status ?? "—")}.</p><p className="mt-2 text-sm">{String(profile.data?.note || "")}</p></Panel>;
+  const completeness = profile.error ? "Unavailable" : typeof profile.data?.completeness === "number" ? `${Math.round(Number(profile.data.completeness) * 100)}%` : "Loading";
+  return (
+    <Panel title="AML-inspired monitoring">
+      {(me.loading || catalog.loading || profile.loading) && <p>Loading the synthetic profile…</p>}
+      {profile.error && <ErrorText error={profile.error} />}
+      {staff && (
+        <label className="mb-3 block text-sm">Synthetic profile
+          <select className="mt-1 block rounded border px-2 py-1" value={picked} onChange={(event) => setPicked(event.target.value)}>
+            {(catalog.data?.items || []).map((row) => <option key={row.user_id} value={row.user_id}>{row.legal_name}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="grid gap-3 md:grid-cols-3">
+        <Stat label="Profile completeness" value={completeness} hint="Share of name, year, city, country, and review status" />
+        <Stat label="Review status" value={String(profile.data?.review_status || "Loading")} hint="Synthetic status only" />
+        <Stat label="City" value={String(profile.data?.city || "Loading")} hint="No passport or immigration document is stored" />
+      </div>
+      <p className="mt-3 text-sm">{String(profile.data?.note || "This module is educational. It is not certified AML software.")}</p>
+    </Panel>
+  );
 }
 
 export function Admin() {
@@ -601,12 +765,20 @@ export function Cashflow() {
 export function RiskHome() {
   const { role, token } = useAuth();
   const overview = useLoad<Record<string, unknown>>(token && (role === "analyst" || role === "admin") ? "/api/v1/risk/overview" : null);
-  const [replay, setReplay] = useState<string>("");
+  const alerts = useLoad<{ items: Array<{ severity: string }> }>(token && (role === "analyst" || role === "admin") ? "/api/v1/alerts" : null);
+  const [replay, setReplay] = useState<Record<string, unknown> | null>(null);
+  const scenarios = [
+    ["normal_payout", "Normal payout", "A routine gig payout on the known device."],
+    ["duplicate_payout", "Duplicate payout", "The same payout posted twice within a minute."],
+    ["burst", "Rapid transfer sequence", "Five transfers from a new device and beneficiary."],
+    ["legitimate_repeat", "Legitimate repeated transfer", "Two small expenses close together."],
+  ] as const;
   async function run(scenario: string) {
-    const result = await api<{ events: Array<{ risk_score: number; band: string }> }>("/api/v1/demo/replay", { method: "POST", body: JSON.stringify({ scenario }) }, token);
-    const last = result.events[result.events.length - 1];
-    setReplay(`${scenario}: score ${last.risk_score} (${last.band}). Synthetic.`);
+    const result = await api<{ events: Array<Record<string, unknown>> }>("/api/v1/demo/replay", { method: "POST", body: JSON.stringify({ scenario }) }, token);
+    setReplay(result.events[result.events.length - 1]);
+    await overview.reload();
   }
+  const severityBars = ["low", "medium", "high", "critical"].map((name) => ({ name, count: (alerts.data?.items || []).filter((row) => row.severity === name).length }));
   if (role !== "analyst" && role !== "admin") return <Transactions />;
   const top = (overview.data?.top_rules || []) as Array<{ name: string; count: number }>;
   return (
@@ -614,19 +786,20 @@ export function RiskHome() {
       <Panel title="RiskShield">
         {overview.error && <ErrorText error={overview.error} />}
         <div className="grid gap-3 sm:grid-cols-3">
-          <Stat label="Transactions" value={String(overview.data?.transactions ?? "—")} />
-          <Stat label="High risk" value={String(overview.data?.high_risk ?? "—")} />
-          <Stat label="Open alerts" value={String(overview.data?.open_alerts ?? "—")} />
-          <Stat label="Open cases" value={String(overview.data?.open_cases ?? "—")} />
-          <Stat label="Resolved cases" value={String(overview.data?.resolved_cases ?? "—")} />
-          <Stat label="Recent model p95 ms" value={overview.data?.recent_model_latency_p95_ms == null ? "No sample yet" : Number(overview.data.recent_model_latency_p95_ms).toFixed(2)} />
+          <Stat label="Monitored transactions" value={overview.loading ? "Loading" : String(overview.data?.transactions ?? 0)} />
+          <Stat label="High-risk events" value={overview.loading ? "Loading" : String(overview.data?.high_risk ?? 0)} />
+          <Stat label="Open alerts" value={overview.loading ? "Loading" : String(overview.data?.open_alerts ?? 0)} />
+          <Stat label="Active investigations" value={overview.loading ? "Loading" : String(overview.data?.open_cases ?? 0)} />
+          <Stat label="Resolved cases" value={overview.loading ? "Loading" : String(overview.data?.resolved_cases ?? 0)} />
+          <Stat label="Model latency p95" value={overview.data?.recent_model_latency_p95_ms == null ? "No sample yet" : `${Number(overview.data.recent_model_latency_p95_ms).toFixed(2)} ms`} hint="From recent prediction logs, not a new benchmark" />
         </div>
-        <p className="mt-3 text-sm">Model {String(overview.data?.model_version ?? "—")}. Active rules {String(overview.data?.active_rules ?? "—")}. Every replay event is synthetic.</p>
-        <ul className="mt-2 text-sm">{top.map((row) => <li key={row.name}>{row.name}: {row.count}</li>)}</ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {["normal_payout", "duplicate_payout", "burst", "legitimate_repeat"].map((scenario) => <button key={scenario} type="button" className="rounded border px-2 py-1 text-sm" onClick={() => run(scenario)}>{scenario}</button>)}
+        <p className="mt-3 text-sm">Model {String(overview.data?.model_version || "loading")}. Active rules {String(overview.data?.active_rules ?? "loading")}. Health {overview.error ? "degraded" : "ready"}.</p>
+        <div className="mt-4 h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={top.map((row) => ({ name: row.name, count: row.count }))}><XAxis dataKey="name" hide /><YAxis /><Tooltip /><Bar dataKey="count" fill="#087F8C" name="Triggers" /></BarChart></ResponsiveContainer></div>
+        <div className="mt-4 h-40"><ResponsiveContainer width="100%" height="100%"><BarChart data={severityBars}><XAxis dataKey="name" /><YAxis /><Tooltip /><Bar dataKey="count" fill="#12304A" name="Alerts" /></BarChart></ResponsiveContainer></div>
+        <div className="mt-3 grid gap-2 md:grid-cols-2">
+          {scenarios.map(([id, title, body]) => <button key={id} type="button" className="rounded-xl border border-[#E2E8F0] p-3 text-left" onClick={() => run(id)}><span className="font-semibold">{title}</span><span className="mt-1 block text-sm text-[#475569]">{body}</span></button>)}
         </div>
-        {replay && <p className="mt-2 text-sm">{replay}</p>}
+        {replay && <p className="mt-2 text-sm">Synthetic event {String(replay.event_id)}. Fraud probability {String(replay.ml_probability)}. Anomaly {String(replay.anomaly_score)}. Review score {String(replay.risk_score)}. Rules {((replay.triggered_rules || []) as Array<{ name: string }>).map((rule) => rule.name).join(", ") || "none"}. Alert {String(replay.alert_id || "none")}.</p>}
       </Panel>
       <Transactions />
     </div>

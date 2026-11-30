@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { Bell, Shield } from "lucide-react";
 import { useAuth } from "./auth";
 import { useI18n } from "./lib/i18n";
 import { riskClass } from "./lib/format";
@@ -10,19 +11,34 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { language, setLanguage, t } = useI18n();
   const auth = useAuth();
   const [open, setOpen] = useState(true);
+  const [query, setQuery] = useState("");
+  const [notes, setNotes] = useState(0);
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const role = auth.role || "worker";
-  const nav = role === "admin" ? adminNav(t) : role === "analyst" ? analystNav(t) : workerNav(t);
+  const nav = (role === "admin" ? adminNav(t) : role === "analyst" ? analystNav(t) : workerNav(t)).map((item) => ({
+    ...item,
+    children: item.children?.filter((child) => child.label.toLowerCase().includes(query.toLowerCase())),
+  })).filter((item) => item.label.toLowerCase().includes(query.toLowerCase()) || (item.children && item.children.length > 0));
+  const crumb = useMemo(() => location.pathname.split("/").filter(Boolean).join(" / ") || "home", [location.pathname]);
+  useEffect(() => {
+    if (!auth.token) return;
+    fetch("/api/v1/alerts", { headers: { Authorization: `Bearer ${auth.token}` } })
+      .then((response) => response.ok ? response.json() : { items: [] })
+      .then((body) => setNotes((body.items || []).filter((row: { status?: string }) => row.status !== "closed").length))
+      .catch(() => setNotes(0));
+  }, [auth.token, location.pathname]);
   return (
     <div className="min-h-screen bg-[#F4F7FB] text-[#0F172A] dark:bg-[#0B1220] dark:text-[#F1F5F9]">
       <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white dark:border-[#263548] dark:bg-[#0F172A]">
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
-            <NavLink to="/" className="text-lg font-semibold text-navy dark:text-white">GigPulse</NavLink>
-            <p className="text-xs text-muted dark:text-slate-400">{t.demo}</p>
+            <NavLink to="/" className="flex items-center gap-2 text-lg font-semibold text-[#12304A] dark:text-white"><Shield size={18} /> GigPulse</NavLink>
+            <p className="text-xs text-[#475569] dark:text-[#94A3B8]">{role} workspace · {t.demo}</p>
           </div>
           <div className="flex items-center gap-2">
+            <input aria-label="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search menu" className="hidden w-40 rounded border border-[#E2E8F0] px-2 py-1 text-sm dark:border-[#263548] dark:bg-[#111C2E] md:block" />
+            <span className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] px-2 py-1 text-xs dark:border-[#263548]" title="Open alerts on this account"><Bell size={14} /> {notes}</span>
             <button type="button" className="rounded border border-[#E2E8F0] px-2 py-1 text-sm dark:border-[#263548]" onClick={() => setOpen((value) => !value)}>{open ? t.menu : t.menu}</button>
             <select aria-label={t.language} value={language} onChange={(event) => setLanguage(event.target.value as "en" | "bn" | "es")} className="rounded border border-line bg-white px-2 py-1 text-sm dark:bg-[#0B1220]">
               <option value="en">English</option>
@@ -39,7 +55,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <div className="grid min-h-[calc(100vh-64px)] md:grid-cols-[240px_1fr]">
-        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} overflow-y-auto border-r border-[#E2E8F0] bg-white p-3 dark:border-[#263548] dark:bg-[#0F172A] md:block`}>
+        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} overflow-y-auto border-r border-[#E2E8F0] bg-white p-3 dark:border-[#263548] dark:bg-[#0F172A]`}>
           <ul className="space-y-1 text-sm">
             {nav.map((item) => (
               <li key={item.to}>
@@ -55,7 +71,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 space-y-4 overflow-y-auto p-4 md:p-6">{children}</main>
+        <main className="min-w-0 space-y-4 overflow-y-auto p-4 md:p-6">
+          <p className="text-xs uppercase tracking-wide text-[#475569] dark:text-[#94A3B8]">{crumb}</p>
+          {children}
+        </main>
       </div>
     </div>
   );

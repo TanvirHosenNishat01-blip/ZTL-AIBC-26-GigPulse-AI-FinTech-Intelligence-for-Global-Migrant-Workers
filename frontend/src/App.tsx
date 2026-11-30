@@ -10,7 +10,7 @@ function Frame({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Frame><Landing /></Frame>} />
+      <Route path="/" element={<Landing />} />
       <Route path="/app" element={<Frame><Dashboard /></Frame>} />
       <Route path="/demo-user" element={<Frame><DemoGate persona="worker"><Dashboard /></DemoGate></Frame>} />
       <Route path="/demo-analyst" element={<Frame><DemoGate persona="analyst"><RiskHome /></DemoGate></Frame>} />
