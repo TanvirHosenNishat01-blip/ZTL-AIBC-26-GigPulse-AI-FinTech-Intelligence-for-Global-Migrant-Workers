@@ -1,0 +1,160 @@
+{
+  "note": "Original fraud_metrics.json was not modified. Thresholds for the new stack were fit on the first half of validation and chosen on the second half. The supervised threshold uses the full validation split, matching the baseline procedure.",
+  "test_reports": {
+    "supervised_ml": {
+      "threshold": 0.04672897196261682,
+      "accuracy": 0.9430190153685856,
+      "precision": 0.6759041803663692,
+      "recall": 0.8860837438423645,
+      "f1": 0.7668531841193712,
+      "f2": 0.8342028985507246,
+      "pr_auc": 0.6451323352249582,
+      "roc_auc": 0.9187570356321361,
+      "false_positive_rate": 0.0502475968540635,
+      "false_negative_rate": 0.11391625615763547,
+      "brier": 0.07641970519615322,
+      "confusion": {
+        "tn": 13042,
+        "fp": 690,
+        "fn": 185,
+        "tp": 1439
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "rules_only": {
+      "threshold": 0.3,
+      "accuracy": 0.8959364417817139,
+      "precision": 0.5127701375245579,
+      "recall": 0.32142857142857145,
+      "f1": 0.3951551854655564,
+      "f2": 0.34735161032738887,
+      "pr_auc": 0.32198052526167253,
+      "roc_auc": 0.6456937267810687,
+      "false_positive_rate": 0.036120011651616664,
+      "false_negative_rate": 0.6785714285714286,
+      "brier": 0.0873427324824173,
+      "confusion": {
+        "tn": 13236,
+        "fp": 496,
+        "fn": 1102,
+        "tp": 522
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "anomaly_only": {
+      "threshold": 0.9673436520566974,
+      "accuracy": 0.9180776243813493,
+      "precision": 0.7541666666666667,
+      "recall": 0.33435960591133007,
+      "f1": 0.46331058020477817,
+      "f2": 0.3762472283813747,
+      "pr_auc": 0.4825521167536411,
+      "roc_auc": 0.8827407648023602,
+      "false_positive_rate": 0.012889600932129333,
+      "false_negative_rate": 0.6656403940886699,
+      "brier": 0.2110937004511776,
+      "confusion": {
+        "tn": 13555,
+        "fp": 177,
+        "fn": 1081,
+        "tp": 543
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "baseline_weighted_hybrid": {
+      "threshold": 0.28,
+      "accuracy": 0.919119562386038,
+      "precision": 0.6883629191321499,
+      "recall": 0.42980295566502463,
+      "f1": 0.5291887793783169,
+      "f2": 0.4647137150466045,
+      "pr_auc": 0.6994110663018435,
+      "roc_auc": 0.9584561841098925,
+      "false_positive_rate": 0.023011942907078357,
+      "false_negative_rate": 0.5701970443349754,
+      "brier": 0.06708271307664158,
+      "confusion": {
+        "tn": 13416,
+        "fp": 316,
+        "fn": 926,
+        "tp": 698
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "stacking_logistic": {
+      "threshold": 0.03680601111058691,
+      "accuracy": 0.9121516019796823,
+      "precision": 0.6961483594864479,
+      "recall": 0.30049261083743845,
+      "f1": 0.41978494623655915,
+      "f2": 0.3390301514519939,
+      "pr_auc": 0.6096706749495672,
+      "roc_auc": 0.9278040110546866,
+      "false_positive_rate": 0.015511214681036993,
+      "false_negative_rate": 0.6995073891625616,
+      "brier": 0.08491524453394517,
+      "confusion": {
+        "tn": 13519,
+        "fp": 213,
+        "fn": 1136,
+        "tp": 488
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "two_stage_detection_is_supervised": {
+      "threshold": 0.04672897196261682,
+      "accuracy": 0.9430190153685856,
+      "precision": 0.6759041803663692,
+      "recall": 0.8860837438423645,
+      "f1": 0.7668531841193712,
+      "f2": 0.8342028985507246,
+      "pr_auc": 0.6451323352249582,
+      "roc_auc": 0.9187570356321361,
+      "false_positive_rate": 0.0502475968540635,
+      "false_negative_rate": 0.11391625615763547,
+      "brier": 0.07641970519615322,
+      "confusion": {
+        "tn": 13042,
+        "fp": 690,
+        "fn": 185,
+        "tp": 1439
+      },
+      "support_positive": 1624,
+      "support": 15356
+    }
+  },
+  "stack_coefficients": {
+    "ml": 6.715615224773102,
+    "anomaly": 3.6026801622265783,
+    "rule": 0.7795217017723625
+  },
+  "precision_at_top_5_percent": {
+    "supervised": 0.6766623207301173,
+    "two_stage_priority": 0.771838331160365,
+    "k": 767
+  },
+  "night_mule": {
+    "rows": 1080,
+    "positives": 1080,
+    "recall": 0.8333333333333334,
+    "false_negatives": 180,
+    "score_min": 0.0,
+    "score_median": 0.04672897196261682,
+    "score_max": 0.36904761904761907,
+    "roc_auc": null,
+    "reason": "Every night_mule row is positive, so ROC-AUC is undefined. Brier is hard to interpret because the slice prevalence is 1."
+  },
+  "unseen_accounts_in_test": {
+    "rows": 1080,
+    "report": null
+  },
+  "baseline_hybrid_f2_from_saved_threshold": 0.4647137150466045,
+  "stacking_f2": 0.3390301514519939,
+  "supervised_f2": 0.8342028985507246,
+  "champion_changed": false
+}

@@ -187,6 +187,15 @@ def assess_event(db: Session, event: FinancialEvent, actor_id: str | None) -> di
     return assessment_payload(db, event, assessment, fired, alert)
 
 
+def _model_threshold() -> float | None:
+    try:
+        from app.services.inference import fraud_bundle
+
+        return float(fraud_bundle()["decision_threshold"])
+    except Exception:
+        return None
+
+
 def assessment_payload(db, event, assessment, fired, alert) -> dict:
     return {
         "event_id": event.id,
@@ -212,7 +221,10 @@ def assessment_payload(db, event, assessment, fired, alert) -> dict:
         "policy_version": assessment.policy_version,
         "assessed_at": assessment.created_at.isoformat(),
         "alert_id": alert.id if alert else None,
-        "disclaimer": "A high score requests further assessment. It is not proof of fraud or money laundering.",
+        "review_priority": round(100 * (0.5 * float(assessment.anomaly_score) + 0.5 * float(assessment.rule_score)), 4),
+        "model_threshold": _model_threshold(),
+        "model_flag": _model_threshold() is not None and float(assessment.ml_probability) >= _model_threshold(),
+        "disclaimer": "A high score requests further assessment. It is not proof of fraud or money laundering. Fraud probability, anomaly, rule severity, and review priority are separate.",
     }
 
 

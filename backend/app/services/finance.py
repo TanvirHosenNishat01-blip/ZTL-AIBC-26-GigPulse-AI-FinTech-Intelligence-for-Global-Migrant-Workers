@@ -339,5 +339,25 @@ def receipt_digest(content: bytes, filename: str) -> dict:
     }
 
 
+def income_trends(db: Session, user_id: str, days: int = 30) -> dict:
+    rows = db.query(Earning).filter(Earning.user_id == user_id, Earning.payout_status == "paid").order_by(Earning.started_at.asc()).all()
+    kept_refs: set[str] = set()
+    by_day: dict[str, dict[str, int]] = {}
+    for row in rows:
+        ref = (row.payout_reference or "").strip().lower()
+        if ref and ref in kept_refs:
+            continue
+        if ref:
+            kept_refs.add(ref)
+        day = row.started_at.date().isoformat()
+        bucket = by_day.setdefault(day, {"gross_cents": 0, "net_cents": 0})
+        gross = row.gross_cents + row.tips_cents + row.bonuses_cents
+        net = gross - row.platform_fee_cents - row.fuel_cents - row.maintenance_cents - row.depreciation_cents - row.tolls_cents - row.instant_fee_cents
+        bucket["gross_cents"] += gross
+        bucket["net_cents"] += net
+    ordered = [{"day": day, **values} for day, values in sorted(by_day.items())]
+    return {"days": days, "points": ordered[-days:]}
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)

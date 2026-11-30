@@ -363,6 +363,18 @@ class Commitment(Base):
     label: Mapped[str] = mapped_column(String(64))
 
 
+class Preference(Base):
+    __tablename__ = "preferences"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    language: Mapped[str] = mapped_column(String(8), default="en")
+    currency: Mapped[str] = mapped_column(String(8), default="USD")
+    savings_goal_cents: Mapped[int] = mapped_column(Integer, default=50000)
+    work_note: Mapped[str] = mapped_column(Text, default="")
+    vehicle_note: Mapped[str] = mapped_column(Text, default="")
+    remittance_note: Mapped[str] = mapped_column(Text, default="")
+    career_note: Mapped[str] = mapped_column(Text, default="")
+
+
 class FxRate(Base):
     __tablename__ = "fx_rates"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)

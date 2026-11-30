@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router
+from app.api.v2 import router as v2_router
 from app.core.config import get_settings
 from app.core.database import get_engine, get_session_factory
 from app.models.entities import Base, ModelVersion
@@ -81,6 +82,7 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(router)
+    app.include_router(v2_router)
     return app
 
 
