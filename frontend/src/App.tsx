@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Admin, Alerts, Aml, Audit, Career, Cases, Cashflow, Copilot, Dashboard, DemoGate, Doc, Earnings, Expenses, Landing, Memory, Mileage, Models, Pitch, Presentation, Remittance, Research, RiskHome, Rules, Savings, SecurityPage, Shifts, Tax, Transactions, Watch } from "./pages";
 import { Shell, StaffOnly } from "./ui";
 
 function Frame({ children }: { children: ReactNode }) {
   return <Shell>{children}</Shell>;
+}
+
+function DocsRoute() {
+  const params = useParams();
+  return <Frame><Doc slug={params.slug || "implementation"} title="Documentation" /></Frame>;
 }
 
 export default function App() {
@@ -41,7 +46,8 @@ export default function App() {
       <Route path="/watchlist" element={<Frame><StaffOnly><Watch /></StaffOnly></Frame>} />
       <Route path="/architecture" element={<Frame><Doc slug="architecture" title="Architecture" /></Frame>} />
       <Route path="/data" element={<Frame><Doc slug="dataset" title="Data" /></Frame>} />
-      <Route path="/docs" element={<Frame><Doc slug="implementation" title="Documentation" /></Frame>} />
+      <Route path="/docs" element={<DocsRoute />} />
+      <Route path="/docs/:slug" element={<DocsRoute />} />
       <Route path="/documentation" element={<Frame><Doc slug="api" title="API documentation" /></Frame>} />
       <Route path="/prompt" element={<Frame><Doc slug="prompt" title="Project brief" /></Frame>} />
       <Route path="/presentation" element={<Frame><Presentation /></Frame>} />

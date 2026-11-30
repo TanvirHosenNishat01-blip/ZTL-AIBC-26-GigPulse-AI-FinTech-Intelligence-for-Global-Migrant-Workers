@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "./auth";
 import { api } from "./lib/api";
+import { centsToChartDollars, dollarsFromCents } from "./lib/format";
 import { useI18n } from "./lib/i18n";
 import { ErrorText, Panel, RiskBadge } from "./ui";
 
@@ -24,7 +25,16 @@ function useLoad<T>(path: string | null) {
       .finally(() => { if (!cancel) setLoading(false); });
     return () => { cancel = true; };
   }, [path, token]);
-  return { data, error, loading, reload: () => path && api<T>(path, {}, token).then(setData) };
+  function reload() {
+    if (!path) return Promise.resolve(null);
+    setLoading(true);
+    setError("");
+    return api<T>(path, {}, token)
+      .then((next) => { setData(next); return next; })
+      .catch((reason: Error) => { setError(reason.message); throw reason; })
+      .finally(() => setLoading(false));
+  }
+  return { data, error, loading, reload };
 }
 
 export function Landing() {
@@ -34,14 +44,28 @@ export function Landing() {
         <p className="text-lg font-semibold text-[#12304A]">GigPulse</p>
         <a className="text-sm text-[#087F8C]" href="/docs">Documentation</a>
       </header>
-      <main className="mx-auto max-w-5xl px-6 pb-16">
-        <p className="text-sm text-[#475569]">Research prototype · synthetic data · not a LEADS product</p>
-        <h1 className="mt-3 max-w-3xl text-4xl font-semibold text-[#12304A]">Work smarter. Earn better. Stay financially secure.</h1>
-        <p className="mt-3 max-w-2xl text-lg text-[#475569]">AI-powered income intelligence and financial risk management for immigrant gig workers.</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <a className="rounded bg-[#12304A] px-4 py-2 text-white" href="/demo-user">Explore worker demo</a>
-          <a className="rounded bg-[#087F8C] px-4 py-2 text-white" href="/demo-analyst">Explore RiskShield</a>
-        </div>
+      <main className="mx-auto max-w-6xl px-6 pb-16">
+        <section className="mt-6 grid items-center gap-8 lg:grid-cols-2">
+          <div>
+            <p className="text-sm text-[#475569]">Research prototype · synthetic data · not a LEADS product</p>
+            <h1 className="mt-3 text-4xl font-semibold text-[#12304A]">Work smarter. Earn better. Stay financially secure.</h1>
+            <p className="mt-3 text-lg text-[#475569]">AI-powered income intelligence and financial risk management for immigrant gig workers.</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a className="rounded bg-[#12304A] px-4 py-2 text-white" href="/demo-user">Worker demo</a>
+              <a className="rounded bg-[#087F8C] px-4 py-2 text-white" href="/demo-analyst">RiskShield demo</a>
+            </div>
+          </div>
+          <aside className="rounded-xl border border-[#E2E8F0] bg-white p-4" aria-label="Synthetic dashboard preview">
+            <p className="text-xs uppercase tracking-wide text-[#475569]">Synthetic demonstration</p>
+            <p className="mt-1 text-sm text-[#475569]">Seeded worker statement. These are not live market statistics.</p>
+            <div className="kpi-grid mt-4">
+              <article className="kpi-card rounded-xl border border-[#E2E8F0] p-4"><p className="text-sm text-[#475569]">Gross income</p><p className="text-2xl font-semibold text-[#12304A]">$4,201.00</p></article>
+              <article className="kpi-card rounded-xl border border-[#E2E8F0] p-4"><p className="text-sm text-[#475569]">True net</p><p className="text-2xl font-semibold text-[#12304A]">$2,148.93</p></article>
+              <article className="kpi-card rounded-xl border border-[#E2E8F0] p-4"><p className="text-sm text-[#475569]">Net hourly</p><p className="text-2xl font-semibold text-[#12304A]">$12.64</p></article>
+              <article className="kpi-card rounded-xl border border-[#E2E8F0] p-4"><p className="text-sm text-[#475569]">Expenses</p><p className="text-2xl font-semibold text-[#12304A]">$718.00</p></article>
+            </div>
+          </aside>
+        </section>
         <section className="mt-10 grid gap-4 md:grid-cols-4">
           {[
             ["Income intelligence", "True net pay after fees, costs, and a tax reserve."],
@@ -54,7 +78,11 @@ export function Landing() {
         </section>
         <section className="mt-10">
           <h2 className="text-xl font-semibold">How it works</h2>
-          <p className="mt-2 text-[#475569]">Connect earnings, analyze income, optimize work, then monitor synthetic financial risk.</p>
+          <ol className="mt-3 grid gap-3 md:grid-cols-4">
+            {["Record earnings", "Calculate true net", "Plan a rested week", "Review synthetic risk"].map((step, index) => (
+              <li key={step} className="rounded-xl border border-[#E2E8F0] bg-white p-4"><span className="text-sm text-[#087F8C]">{index + 1}</span><p className="font-semibold">{step}</p></li>
+            ))}
+          </ol>
         </section>
         <section className="mt-8 grid gap-3 md:grid-cols-3">
           <a className="rounded-xl border bg-white p-4" href="/demo-user"><h2 className="font-semibold">Worker demo</h2><p className="text-sm text-[#475569]">Amina Rahman’s seeded earnings.</p></a>
@@ -93,7 +121,7 @@ export function LoginPanel() {
 export function Dashboard() {
   const { t } = useI18n();
   const { token } = useAuth();
-  const { data, error } = useLoad<Record<string, unknown>>(token ? "/api/v1/dashboard/worker" : null);
+  const { data, error, reload } = useLoad<Record<string, unknown>>(token ? "/api/v1/dashboard/worker" : null);
   const trends = useLoad<{ points: Array<{ day: string; gross_cents: number; net_cents: number }> }>(token ? "/api/v1/earnings/trends?days=30" : null);
   const statement = (data?.statement || {}) as Record<string, unknown>;
   const platforms = (data?.platforms || []) as Array<{ platform: string; net: string }>;
@@ -104,7 +132,7 @@ export function Dashboard() {
     <div className="space-y-4">
       <LoginPanel />
       <Panel title="Worker dashboard">
-        {error && <ErrorText error={error} />}
+        {error && <><ErrorText error={error} /><button type="button" className="mt-2 rounded border px-3 py-1 text-sm" onClick={() => reload().catch(() => undefined)}>Retry</button></>}
         {!token && <p>Sign in or open the worker demo to load your records.</p>}
         {token && !data && !error && <p>Loading your financial records…</p>}
         <div className="kpi-grid">
@@ -121,10 +149,11 @@ export function Dashboard() {
             <h2 className="mb-2 text-base font-semibold">Income trend (USD per day)</h2>
             {(trends.data?.points || []).length === 0 ? <p className="text-sm">No paid days in this range.</p> : (
             <ResponsiveContainer width="100%" height="85%">
-              <LineChart data={(trends.data?.points || []).map((point) => ({ day: point.day.slice(5), gross: point.gross_cents / 100, net: point.net_cents / 100 }))}>
+              <LineChart data={(trends.data?.points || []).map((point) => ({ day: point.day.slice(5), gross: centsToChartDollars(point.gross_cents), net: centsToChartDollars(point.net_cents) }))}>
                 <XAxis dataKey="day" />
-                <YAxis />
-                <Tooltip formatter={(value) => dollars(Math.round(Number(value) * 100))} />
+                <YAxis tickFormatter={(value) => `$${value}`} />
+                <Tooltip formatter={(value) => dollarsFromCents(Math.round(Number(value) * 100))} />
+                <Legend />
                 <Line dataKey="gross" name="Gross USD" stroke="#087F8C" dot={false} />
                 <Line dataKey="net" name="Net before tax USD" stroke="#15803D" dot={false} />
               </LineChart>
@@ -134,10 +163,11 @@ export function Dashboard() {
           <div className="h-64 rounded-xl border border-[#E2E8F0] p-3 dark:border-[#263548]" role="img" aria-label="Net income in US dollars by platform">
             <h2 className="mb-2 text-base font-semibold">Earnings by platform (USD)</h2>
             <ResponsiveContainer width="100%" height="85%">
-              <BarChart data={(platforms as Array<{ platform: string; net_cents?: number }>).map((row) => ({ platform: row.platform, net: (row.net_cents || 0) / 100 }))}>
+              <BarChart data={(platforms as Array<{ platform: string; net_cents?: number }>).map((row) => ({ platform: row.platform, net: centsToChartDollars(row.net_cents || 0) }))}>
                 <XAxis dataKey="platform" />
-                <YAxis />
-                <Tooltip formatter={(value) => dollars(Math.round(Number(value) * 100))} />
+                <YAxis tickFormatter={(value) => `$${value}`} />
+                <Tooltip formatter={(value) => dollarsFromCents(Math.round(Number(value) * 100))} />
+                <Legend />
                 <Bar dataKey="net" fill="#12304A" name="Net before tax USD" />
               </BarChart>
             </ResponsiveContainer>
@@ -155,11 +185,7 @@ function usd(value: unknown): string {
 }
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <div className="kpi-card rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-[#263548] dark:bg-[#111C2E]"><p className="text-sm text-[#475569] dark:text-[#94A3B8]">{label}</p><p className="mt-1 text-[28px] font-semibold leading-tight text-[#12304A] dark:text-white">{value}</p>{hint && <p className="mt-1 text-xs text-[#475569] dark:text-[#94A3B8]">{hint}</p>}</div>;
-}
-
-function dollars(cents: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+  return <div className="kpi-card rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-[#263548] dark:bg-[#111C2E]"><p className="text-sm text-[#475569] dark:text-[#94A3B8]">{label}</p>{value === "Loading" ? <div className="skeleton mt-2" aria-busy="true" aria-label={`Loading ${label}`} /> : <p className="mt-1 text-[28px] font-semibold leading-tight text-[#12304A] dark:text-white">{value}</p>}{hint && <p className="mt-1 text-xs text-[#475569] dark:text-[#94A3B8]">{hint}</p>}</div>;
 }
 
 export function Earnings() {
@@ -724,7 +750,7 @@ export function Doc({ slug, title }: { slug: string; title: string }) {
   return (
     <Panel title={title}>
       <nav aria-label="Documentation sections" className="mb-4 flex flex-wrap gap-2">
-        {DOC_LINKS.map(([id, label]) => <a key={id} className="rounded border border-[#E2E8F0] px-2 py-1 text-sm text-[#087F8C]" href={id === "implementation" ? "/docs" : `/${id === "api" ? "documentation" : id === "detectra" ? "security" : "architecture"}`}>{label}</a>)}
+        {DOC_LINKS.map(([id, label]) => <a key={id} className="rounded border border-[#E2E8F0] px-2 py-1 text-sm text-[#087F8C]" href={id === "implementation" ? "/docs" : `/docs/${id}`}>{label}</a>)}
       </nav>
       {loading && <p>Loading this document…</p>}
       {error && <ErrorText error={error} />}
@@ -798,7 +824,7 @@ export function Savings() {
 export function Cashflow() {
   const { data, error } = useLoad<Record<string, unknown>>(useAuth().token ? "/api/v1/cashflow" : null);
   const categories = (data?.expense_categories || []) as Array<{ category: string; amount_cents: number }>;
-  return <Panel title="Cash flow">{error && <ErrorText error={error} />}<p>True net ${String(data?.true_net ?? "—")}. Tax reserve ${String(data?.tax_reserve ?? "—")}.</p><ul className="mt-2">{categories.map((row) => <li key={row.category}>{row.category}: {row.amount_cents} cents</li>)}</ul><p className="mt-2 text-sm">{String(data?.note || "")}</p></Panel>;
+  return <Panel title="Cash flow">{error && <ErrorText error={error} />}<p>True net ${String(data?.true_net ?? "—")}. Tax reserve ${String(data?.tax_reserve ?? "—")}.</p><ul className="mt-2">{categories.map((row) => <li key={row.category}>{row.category}: {dollarsFromCents(row.amount_cents)}</li>)}</ul><p className="mt-2 text-sm">{String(data?.note || "")}</p></Panel>;
 }
 
 export function RiskHome() {
@@ -833,8 +859,18 @@ export function RiskHome() {
           <Stat label="Model latency p95" value={overview.data?.recent_model_latency_p95_ms == null ? "No sample yet" : `${Number(overview.data.recent_model_latency_p95_ms).toFixed(2)} ms`} hint="From recent prediction logs, not a new benchmark" />
         </div>
         <p className="mt-3 text-sm">Model {String(overview.data?.model_version || "loading")}. Active rules {String(overview.data?.active_rules ?? "loading")}. Health {overview.error ? "degraded" : "ready"}.</p>
-        <div className="mt-4 h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={top.map((row) => ({ name: row.name, count: row.count }))}><XAxis dataKey="name" hide /><YAxis /><Tooltip /><Bar dataKey="count" fill="#087F8C" name="Triggers" /></BarChart></ResponsiveContainer></div>
-        <div className="mt-4 h-40"><ResponsiveContainer width="100%" height="100%"><BarChart data={severityBars}><XAxis dataKey="name" /><YAxis /><Tooltip /><Bar dataKey="count" fill="#12304A" name="Alerts" /></BarChart></ResponsiveContainer></div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-[#E2E8F0] p-3">
+            <h2 className="mb-2 text-base font-semibold">Frequently triggered rules</h2>
+            {top.length === 0 ? <p className="text-sm">No rule triggers in the current records.</p> : (
+              <div className="h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={top.map((row) => ({ name: row.name, count: row.count }))}><XAxis dataKey="name" interval={0} tick={{ fontSize: 11 }} /><YAxis allowDecimals={false} /><Tooltip /><Bar dataKey="count" fill="#087F8C" name="Triggers" /></BarChart></ResponsiveContainer></div>
+            )}
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] p-3">
+            <h2 className="mb-2 text-base font-semibold">Alert severity</h2>
+            <div className="h-48"><ResponsiveContainer width="100%" height="100%"><BarChart data={severityBars}><XAxis dataKey="name" /><YAxis allowDecimals={false} /><Tooltip /><Legend /><Bar dataKey="count" fill="#12304A" name="Alerts" /></BarChart></ResponsiveContainer></div>
+          </div>
+        </div>
         <div className="mt-3 grid gap-2 md:grid-cols-2">
           {scenarios.map(([id, title, body]) => <button key={id} type="button" className="rounded-xl border border-[#E2E8F0] p-3 text-left" onClick={() => run(id)}><span className="font-semibold">{title}</span><span className="mt-1 block text-sm text-[#475569]">{body}</span></button>)}
         </div>

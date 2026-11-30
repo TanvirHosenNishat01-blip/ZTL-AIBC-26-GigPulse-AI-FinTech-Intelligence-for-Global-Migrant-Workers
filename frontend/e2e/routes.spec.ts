@@ -59,6 +59,45 @@ test("public landing does not use the analyst sidebar", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
 });
 
+test("layout holds across widths, theme, and language", async ({ page }) => {
+  await page.goto("/demo-user");
+  await expect(page.getByText("$4201.00")).toBeVisible();
+  for (const width of [320, 375, 768, 1024, 1366, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/app");
+    await expect(page.getByText("$4201.00")).toBeVisible();
+    const box = await page.locator(".main-content").boundingBox();
+    expect(box?.width ?? 0).toBeGreaterThan(width >= 768 ? width - 280 : width * 0.85);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    const cards = page.locator(".kpi-card");
+    const count = await cards.count();
+    expect(count).toBeGreaterThan(0);
+    for (let index = 0; index < count; index += 1) {
+      const card = await cards.nth(index).boundingBox();
+      expect(card?.width ?? 0).toBeGreaterThan(80);
+      expect((card?.x ?? 0) + (card?.width ?? 0)).toBeLessThanOrEqual(width + 1);
+    }
+    if (width >= 1024) {
+      const chart = await page.locator(".recharts-wrapper").first().boundingBox();
+      expect(chart?.width ?? 0).toBeGreaterThan(200);
+      expect(chart?.height ?? 0).toBeGreaterThan(80);
+    }
+    if (width === 375) await page.screenshot({ path: "../docs/evidence/v5/mobile-dashboard.png" });
+  }
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.getByRole("button", { name: "Theme" }).click();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.getByText("$4201.00")).toBeVisible();
+  await page.getByLabel("Language").selectOption("bn");
+  await expect(page.getByRole("link", { name: "আয়" })).toBeVisible();
+  await page.getByLabel("ভাষা").selectOption("es");
+  await expect(page.getByRole("link", { name: "Ingresos" })).toBeVisible();
+  await page.screenshot({ path: "../docs/evidence/v5/spanish-dark.png" });
+  await page.goto("/docs/detectra");
+  await expect(page.getByRole("heading", { name: "Detectra concept alignment" })).toBeVisible();
+});
+
 test("case decision persists after reload", async ({ page, request }) => {
   await page.goto("/demo-analyst");
   await expect(page.getByRole("heading", { name: "RiskShield" })).toBeVisible();

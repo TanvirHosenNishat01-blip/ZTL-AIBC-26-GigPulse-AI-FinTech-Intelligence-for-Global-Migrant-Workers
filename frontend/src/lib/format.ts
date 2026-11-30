@@ -1,5 +1,9 @@
+export function centsToChartDollars(cents: number): number {
+  return cents / 100;
+}
+
 export function dollarsFromCents(cents: number): string {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(centsToChartDollars(cents));
 }
 
 export function riskLabel(band: string | null | undefined): string {
