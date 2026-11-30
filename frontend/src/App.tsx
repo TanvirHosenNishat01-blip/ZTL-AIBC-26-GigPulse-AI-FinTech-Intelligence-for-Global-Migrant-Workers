@@ -1,0 +1,49 @@
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { Admin, Alerts, Aml, Audit, Career, Cases, Copilot, Dashboard, DemoGate, Doc, Earnings, Expenses, Landing, Memory, Models, Pitch, Presentation, Remittance, Research, Rules, SecurityPage, Shifts, Tax, Transactions, Watch } from "./pages";
+import { Shell } from "./ui";
+
+function Frame({ children }: { children: ReactNode }) {
+  return <Shell>{children}</Shell>;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Frame><Landing /></Frame>} />
+      <Route path="/app" element={<Frame><Dashboard /></Frame>} />
+      <Route path="/demo-user" element={<Frame><DemoGate persona="worker"><Dashboard /></DemoGate></Frame>} />
+      <Route path="/demo-analyst" element={<Frame><DemoGate persona="analyst"><Alerts /><div className="h-4" /><Cases /></DemoGate></Frame>} />
+      <Route path="/demo-admin" element={<Frame><DemoGate persona="admin"><Admin /></DemoGate></Frame>} />
+      <Route path="/earnings" element={<Frame><Earnings /></Frame>} />
+      <Route path="/shift-optimizer" element={<Frame><Shifts /></Frame>} />
+      <Route path="/expenses" element={<Frame><Expenses /></Frame>} />
+      <Route path="/tax" element={<Frame><Tax /></Frame>} />
+      <Route path="/remittance" element={<Frame><Remittance /></Frame>} />
+      <Route path="/career" element={<Frame><Career /></Frame>} />
+      <Route path="/copilot" element={<Frame><Copilot /></Frame>} />
+      <Route path="/memory" element={<Frame><Memory /></Frame>} />
+      <Route path="/risk-center" element={<Frame><Transactions /></Frame>} />
+      <Route path="/transactions" element={<Frame><Transactions /></Frame>} />
+      <Route path="/risk-analysis" element={<Frame><Research /></Frame>} />
+      <Route path="/fraud-alerts" element={<Frame><Alerts /></Frame>} />
+      <Route path="/aml-monitoring" element={<Frame><Aml /></Frame>} />
+      <Route path="/watchlist" element={<Frame><Watch /></Frame>} />
+      <Route path="/cases" element={<Frame><Cases /></Frame>} />
+      <Route path="/rule-engine" element={<Frame><Rules /></Frame>} />
+      <Route path="/model-monitoring" element={<Frame><Models /></Frame>} />
+      <Route path="/research" element={<Frame><Research /></Frame>} />
+      <Route path="/admin" element={<Frame><Admin /></Frame>} />
+      <Route path="/audit" element={<Frame><Audit /></Frame>} />
+      <Route path="/security" element={<Frame><SecurityPage /></Frame>} />
+      <Route path="/architecture" element={<Frame><Doc slug="architecture" title="Architecture" /></Frame>} />
+      <Route path="/data" element={<Frame><Doc slug="dataset" title="Data" /></Frame>} />
+      <Route path="/docs" element={<Frame><Doc slug="implementation" title="Documentation" /></Frame>} />
+      <Route path="/documentation" element={<Frame><Doc slug="api" title="API documentation" /></Frame>} />
+      <Route path="/prompt" element={<Frame><Doc slug="prompt" title="Project brief" /></Frame>} />
+      <Route path="/presentation" element={<Frame><Presentation /></Frame>} />
+      <Route path="/pitchdeck" element={<Frame><Pitch /></Frame>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
