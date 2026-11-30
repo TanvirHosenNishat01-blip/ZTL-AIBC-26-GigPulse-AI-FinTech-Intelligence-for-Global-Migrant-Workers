@@ -43,3 +43,7 @@ Login-free demos: `/demo-user`, `/demo-analyst`, `/demo-admin`.
 ## Gaps
 
 Redis, Alembic revisions, PaySim, OCR, live FX, and a distributed rate limit are not in this build. Hybrid F2 is lower than supervised F2. The night-mule probability scale is poor. Hash chaining is not immutable storage.
+
+## V2 addendum
+
+The sentences above describe the first build. V2 added a preference migration, role-aware pages, a sentence-based copilot, and a hybrid comparison that did not change the champion. Backend tests after V2: 19 passed. Frontend unit tests: 2 passed. Typecheck passed. Warm HTTP p95 on 1,000 scores: 24.03 ms. Concurrent p95 exceeded 50 ms. Details are in `docs/BASELINE_VS_V2_REPORT.md`.

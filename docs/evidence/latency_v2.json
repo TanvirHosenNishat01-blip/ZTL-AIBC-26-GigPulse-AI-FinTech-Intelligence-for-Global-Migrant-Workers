@@ -1,0 +1,15 @@
+{
+  "n": 1000,
+  "errors": 0,
+  "p50_ms": 19.31,
+  "p95_ms": 24.03,
+  "p99_ms": 75.69,
+  "max_ms": 91.47,
+  "throughput_per_s": 49.0,
+  "concurrent": [
+    {"clients": 1, "requests": 20, "errors": 0, "p95_ms": 24.81},
+    {"clients": 5, "requests": 100, "errors": 0, "p95_ms": 182.92},
+    {"clients": 10, "requests": 200, "errors": 0, "p95_ms": 214.70},
+    {"clients": 20, "requests": 400, "errors": 0, "p95_ms": 429.12}
+  ]
+}

@@ -45,6 +45,15 @@ GigPulse is an educational FinTech prototype for immigrant gig workers. It turns
 29. **Schedule.** CP-SAT maximizes modeled net cents with one platform per slot, daily and weekly caps, a break after consecutive slots, and one rest day.
 30. **What you would not claim.** Production readiness, LEADS endorsement, a 99% accuracy, a live FX rate, or that a high score proves fraud.
 
+## V2 five-minute risk demo
+
+1. Open `/demo-analyst`. The command center counts are from the database.
+2. Press `burst`. Each event is stored and scored. The line says synthetic.
+3. Open Live transactions and read probability, anomaly, and rules on a row.
+4. Open Investigations, create a case, and record a decision. Export is `GET /api/v1/cases/{id}/export`.
+5. Open Audit. Verification recomputes the hash chain.
+6. Quote the forest test F2 of 0.834 and the hybrid F2 of 0.465. Say the stack was worse, so the champion did not change. Quote the 1,000-request p95 of 24 ms and say concurrent p95 was slower.
+
 ## Credentials
 
 Listed in `docs/FINAL_VERIFICATION_REPORT.md`.

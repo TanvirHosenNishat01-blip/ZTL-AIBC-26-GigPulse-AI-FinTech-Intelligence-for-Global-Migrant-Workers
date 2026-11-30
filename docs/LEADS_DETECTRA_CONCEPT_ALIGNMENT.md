@@ -15,3 +15,7 @@ Public source used: [Detectra](https://leads.com.bd/core-banking-solutions/detec
 | Watchlist | Synthetic names, human review | `routes.py` screen | `POST /watchlist/screen` | Exact and ratio match | Manual demo | Not a sanctions vendor |
 
 Machine learning here is scikit-learn, XGBoost, and LightGBM trained on the synthetic generator. It is not LEADS' model.
+
+## V2 evidence
+
+Replay uses `POST /api/v1/demo/replay` and the same `ingest_event` path as live scoring. The transaction inspector is `GET /api/v1/transactions/{id}` and shows fraud probability separately from review priority. Hybrid detection was not changed to a weaker stack: test F2 stayed 0.834 for the forest and 0.465 for the weighted hybrid. See `docs/HYBRID_RISK_EVALUATION.md`. The 1,000-request p95 was 24.03 ms on this VM. Concurrent p95 was higher and is not claimed as a 50 ms result.

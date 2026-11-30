@@ -11,7 +11,7 @@ PYTHONPATH=".:backend" .venv/bin/uvicorn app.main:app --app-dir backend --port 8
 cd frontend && npm install && npm run dev
 ```
 
-The Vite app is at `http://127.0.0.1:5173` and proxies `/api` to port 8000. Model files in `ml/artifacts/` are already trained. Re-train with `PYTHONPATH=. .venv/bin/python -m ml.training.train_all` if you delete them.
+The Vite app is at `http://127.0.0.1:5173` and proxies `/api` to port 8000. Model files in `ml/artifacts/` are already trained. Re-train with `PYTHONPATH=. .venv/bin/python -m ml.training.train_all` if you delete them. V2 comparisons live in `docs/BASELINE_VS_V2_REPORT.md`. The original metric files were not replaced.
 
 ## Demos
 

@@ -28,3 +28,7 @@
 The default `JWT_SECRET` in `.env.example` is for local demo use. Replace it before any shared deployment. Nationality, ethnicity, religion, immigration status, and language are rejected as rule or model features.
 
 This is not an independent penetration test.
+
+## V2 additions
+
+Worker sessions receive 403 from `/api/v1/risk/overview`. The UI does not call that route unless the role is analyst or admin. Replay events are marked synthetic and use the same idempotency and scoring path as other events. Preferences reset only the demo preference fields. Hash chaining is still not immutable storage.
