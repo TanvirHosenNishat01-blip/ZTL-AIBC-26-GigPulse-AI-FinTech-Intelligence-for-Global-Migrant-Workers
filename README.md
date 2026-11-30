@@ -12,6 +12,131 @@ Gig payouts report gross income without accounting for platform deductions, inst
 
 ---
 
+## End-to-End System Workflow
+
+### 1. High-Level Architecture & Data Flow
+
+```mermaid
+flowchart LR
+    subgraph Client["Frontend (React 18 + TypeScript + Vite)"]
+        UI["Interactive Shell & Persona Switcher"]
+        WView["Worker Views (Dashboard, Ledger, Shifts, Tax, Remit)"]
+        AView["Analyst Views (RiskShield, SHAP Inspector, Kanban Cases)"]
+        AdmView["Admin Views (Users, Rules, Models, Audit Chain)"]
+    end
+
+    subgraph API["Backend (FastAPI + SQLAlchemy)"]
+        Auth["Auth & RBAC Middleware (JWT + Bcrypt)"]
+        Router["REST API (/api/v1 & /api/v2)"]
+        Svc["Domain Services (Accounting, Audit, Replay, Risk)"]
+    end
+
+    subgraph Core["Shared Pure Domain & ML Engine"]
+        Money["Money & Interval Deduplication (shared/money.py)"]
+        Tax["Tax Reserve Engine (shared/tax.py)"]
+        Sched["OR-Tools Shift Planner (shared/schedule.py)"]
+        Scorer["Hybrid Risk Scorer + SHAP (shared/scoring.py)"]
+        Models["Serialized Artifacts (XGBoost, Random Forest, Isolation Forest)"]
+    end
+
+    subgraph Storage["Persistence Layer"]
+        DB[("SQLite / PostgreSQL")]
+    end
+
+    UI --> WView & AView & AdmView
+    WView & AView & AdmView -->|Bearer Token / JSON| Auth
+    Auth --> Router --> Svc
+    Svc --> Money & Tax & Sched & Scorer
+    Scorer --> Models
+    Svc --> DB
+```
+
+### 2. Worker Financial & Shift Optimization Workflow
+
+1. **Ingestion**: The worker records shifts manually or imports a multi-platform CSV (`uber`, `lyft`, `doordash`, `instacart`, `amazon_flex`) via `POST /api/v1/earnings/import`.
+2. **Deduplication & Interval Merging**: Duplicate payout references are excluded, and overlapping multi-app online minutes are merged into unique active intervals (`shared/money.py`) so hourly rates are never artificially deflated or inflated.
+3. **True Net Accounting**:
+   $$\text{True Net} = \text{Gross} + \text{Tips} + \text{Bonuses} - (\text{Platform Fees} + \text{Fuel} + \text{Maintenance} + \text{Depreciation} + \text{Tolls} + \text{Instant Fees}) - \text{Tax Reserve}$$
+4. **Income Forecasting & OR-Tools Shift Planning**:
+   - The **XGBoost Regressor** predicts expected net hourly pay per `(platform, day_of_week, hour)` slot.
+   - **Google OR-Tools** solves for the highest-earning weekly schedule subject to the worker's daily hour cap (`4h–12h`), weekly hour cap (`12h–60h`), and a mandatory full rest day.
+
+### 3. RiskShield & Financial Crime Triage Workflow
+
+```mermaid
+sequenceDiagram
+    participant Event as Synthetic Event / Replay
+    participant API as FastAPI (/api/v1/transactions)
+    participant Rules as Heuristic Rule Engine
+    participant ML as RF + Isolation Forest
+    participant Alert as Alert & Case Manager
+    participant Audit as SHA-256 Audit Chain
+
+    Event->>API: Submit transaction with idempotency_key
+    API->>Rules: Evaluate velocity, duplicate, & new-device rules
+    API->>ML: Compute Fraud Probability (RF) & Anomaly Score (IF)
+    ML-->>API: Return scores + SHAP feature contributions
+    API->>API: Combine into Hybrid Review Priority (0-100) & Band
+    alt Priority >= Alert Threshold
+        API->>Alert: Auto-create Fraud Alert (medium / high / critical)
+        Alert->>Alert: Analyst opens Investigation Case & adds notes
+        Alert->>Audit: Record analyst decision (under_review / false_positive / closed)
+    end
+    API->>Audit: Append tamper-evident SHA-256 event hash
+```
+
+---
+
+## Overall Frontend Architecture (`frontend/`)
+
+The frontend is a fast, accessible Single Page Application (SPA) built with **React 18, TypeScript, Tailwind CSS, and Recharts**. It is specifically designed with **progressive disclosure** so users are never overwhelmed by dense financial or ML data:
+
+- **[src/App.tsx](frontend/src/App.tsx) (Routing & Guards)**: Maps 35+ routes across public landing, demo persona gates (`/demo-user`, `/demo-analyst`, `/demo-admin`), worker financial tools, analyst RiskShield views, and documentation routes. Wraps analyst/admin routes in `<StaffOnly>` guards.
+- **[src/ui.tsx](frontend/src/ui.tsx) (Interactive Design System & Shell)**:
+  - **`Shell`**: Sticky top navigation bar with a 1-click **Persona Switcher** (`Worker | Analyst | Admin`), real-time open alert counter badge, menu search filter, language selector (`English`, `বাংলা`, `Español`), dark/light theme toggle, and collapsible responsive sidebar.
+  - **`CollapsibleSection`**: Accordion component that tucks away secondary forms (CSV import, manual entry), model guidance, solver constraints, and 20+ model feature schemas until clicked.
+  - **`TabBar`**: Separates visual charts from tabular platform breakdowns on the dashboard.
+  - **`PaginationBar`**: Paginates large tables (`10 / 25 / 50 / All` rows per page) with live record range counters.
+  - **`RiskBadge` & `PageBoundary`**: Accessible status pills (using both color and localized words) and React error boundary recovery.
+- **[src/pages.tsx](frontend/src/pages.tsx) (Domain Views & Simulators)**:
+  - **Landing Simulator**: Live range sliders for Weekly Gross Pay and Online Hours showing instant fee, vehicle cost, tax reserve, and true-net take-home breakdown.
+  - **Worker Workspace**: `Dashboard` (with `7D / 14D / 30D` trend window selector and True-Net Efficiency progress bar), `Earnings` (sortable/filterable ledger with row click inspector), `Shifts` (slider-configured OR-Tools planner with `Mon`–`Sun` day filter chips), `Expenses`, `Mileage`, `Tax`, `Savings`, `Cashflow`, `Remittance` (quick dollar presets + Best Payout badge), `Career` (interactive credential checklist), `Copilot`, and `Memory`.
+  - **Analyst & Admin Workspace**: `RiskHome` (KPIs, rule trigger charts, and 1-click synthetic scenario replay buttons), `Transactions` (risk band filter pills + visual SHAP contribution bar inspector), `Alerts`, `Cases` (6-column Kanban investigation board), `Rules`, `Models`, `Research`, `Watch`, `Aml`, `Admin`, `Audit`, and `Doc` (live keyword-searchable documentation reader).
+- **[src/auth.tsx](frontend/src/auth.tsx) & [src/lib/](frontend/src/lib/)**:
+  - `auth.tsx`: Manages JWT session state in `sessionStorage` and provides `login()`, `demo(persona)`, and `logout()` hooks.
+  - `lib/api.ts`: Typed `fetch` wrapper that attaches `Authorization: Bearer <token>` headers and normalizes API errors.
+  - `lib/format.ts`: Exact cents-to-dollars formatting without floating-point drift.
+  - `lib/i18n.tsx`: Context provider for instant English, Bengali, and Spanish translation.
+
+---
+
+## Overall Backend Architecture (`backend/` & `shared/`)
+
+The backend follows a clean **Layered Service + Pure Domain** architecture powered by **FastAPI, SQLAlchemy 2.0, and Pydantic**:
+
+- **[backend/app/main.py](backend/app/main.py) (Application Lifecycle)**:
+  - Initializes database tables on startup (`Base.metadata.create_all`), seeds deterministic demo personas and earnings (`seed.py`), generates initial synthetic risk events, and registers pre-trained ML bundles (`fraud_bundle.joblib`, `income_bundle.joblib`) with SHA-256 integrity hashes into `ModelVersion`.
+  - Attaches CORS middleware and an HTTP middleware that injects a traceable `X-Request-ID` header into every response.
+- **[backend/app/core/](backend/app/core/) (Configuration & Security)**:
+  - `config.py`: Environment-driven settings (`DATABASE_URL`, JWT secrets, CORS origins, artifact paths).
+  - `database.py`: SQLAlchemy engine and session factory (supports SQLite out-of-the-box and PostgreSQL via `DATABASE_URL`).
+  - `security.py` & `deps.py`: Bcrypt password hashing, JWT access/refresh token signing, and FastAPI dependency injectors (`get_current_user`, `require_staff`, `require_admin`).
+- **[backend/app/models/entities.py](backend/app/models/entities.py) (Database Schema)**:
+  - 18 relational entities including `User`, `WorkerProfile`, `PlatformAccount`, `Earning`, `Expense`, `MileageLog`, `TaxProfile`, `UserPreference`, `TransactionEvent`, `RiskScore`, `FraudAlert`, `InvestigationCase`, `CaseNote`, `RuleDefinition`, `ModelVersion`, `AuditEvent`, `WatchlistEntry`, and `KycProfile`.
+  - All monetary columns are stored as **integer cents** (`gross_cents`, `amount_cents`, `fee_cents`) to eliminate binary floating-point rounding bugs.
+- **[backend/app/services/](backend/app/services/) (Orchestration Layer)**:
+  - Bridges database entities with pure calculation modules: statement aggregation, transaction scoring pipeline, scenario replay generation, and sequential SHA-256 audit hash verification.
+- **[backend/app/api/routes.py](backend/app/api/routes.py) & [v2.py](backend/app/api/v2.py) (REST Endpoints)**:
+  - Exposes `/api/v1/*` and `/api/v2/*` endpoints for auth, demo session creation, worker dashboard, earnings CRUD & CSV import, shift optimization, expenses, mileage, tax method switching, remittance comparison, career guidance, bounded AI copilot, risk overview, transactions, alerts, cases, rules, models, watchlist screening, KYC/AML profiles, and audit verification.
+- **[shared/](shared/) (Pure Domain Logic — Zero DB Dependency)**:
+  - `money.py`: Cents arithmetic, duplicate payout filtering, and overlapping shift interval merging.
+  - `tax.py`: Self-employment tax (`15.3%`) and mileage vs. actual deduction reserve calculations.
+  - `schedule.py`: OR-Tools MILP/CP shift optimizer with rest-day and daily fatigue constraints.
+  - `features.py` & `rules.py`: Leakage-safe transaction feature extraction and deterministic rule evaluation (excluding all protected demographic attributes).
+  - `scoring.py` & `explanations.py`: Hybrid combination of rule weights, Random Forest probability, and Isolation Forest anomaly scores into a `0–100` review priority, plus local SHAP feature contribution extraction.
+
+---
+
 ## Key Features & Capabilities
 
 ### 1. Worker Financial Intelligence
