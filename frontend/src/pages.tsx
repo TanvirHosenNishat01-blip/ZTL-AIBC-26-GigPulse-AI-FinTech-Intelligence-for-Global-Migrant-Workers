@@ -107,7 +107,7 @@ export function Dashboard() {
         {error && <ErrorText error={error} />}
         {!token && <p>Sign in or open the worker demo to load your records.</p>}
         {token && !data && !error && <p>Loading your financial records…</p>}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="kpi-grid">
           <Stat label={t.income} value={data ? usd(data.total_income) : "Loading"} hint="All recorded gross pay, tips, and bonuses" />
           <Stat label={t.net} value={data ? usd(data.true_net_income) : "Loading"} hint="Gross minus fees, operating costs, and the tax reserve" />
           <Stat label={t.hourly} value={data ? (data.net_hourly ? `$${data.net_hourly}` : "No online hours") : "Loading"} hint="True net divided by unique online hours" />
@@ -117,24 +117,28 @@ export function Dashboard() {
         {guidance && <p className="mt-3 text-sm">{guidance.model} {guidance.disclaimer}</p>}
         <p className="mt-2 text-sm text-stone-600">Duplicates excluded: {String(statement.duplicate_count ?? 0)}. Overlap minutes counted once: {String(statement.overlap_minutes ?? 0)}.</p>
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <div className="h-52" role="img" aria-label="Gross and net cents by day">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={trends.data?.points || []}>
-                <XAxis dataKey="day" hide />
+          <div className="h-64 rounded-xl border border-[#E2E8F0] p-3 dark:border-[#263548]" role="img" aria-label="Gross and net income in US dollars by day">
+            <h2 className="mb-2 text-base font-semibold">Income trend (USD per day)</h2>
+            {(trends.data?.points || []).length === 0 ? <p className="text-sm">No paid days in this range.</p> : (
+            <ResponsiveContainer width="100%" height="85%">
+              <LineChart data={(trends.data?.points || []).map((point) => ({ day: point.day.slice(5), gross: point.gross_cents / 100, net: point.net_cents / 100 }))}>
+                <XAxis dataKey="day" />
                 <YAxis />
-                <Tooltip />
-                <Line dataKey="gross_cents" name="Gross cents" stroke="#2DD4BF" dot={false} />
-                <Line dataKey="net_cents" name="Net cents" stroke="#4ADE80" dot={false} />
+                <Tooltip formatter={(value) => dollars(Math.round(Number(value) * 100))} />
+                <Line dataKey="gross" name="Gross USD" stroke="#087F8C" dot={false} />
+                <Line dataKey="net" name="Net before tax USD" stroke="#15803D" dot={false} />
               </LineChart>
             </ResponsiveContainer>
+            )}
           </div>
-          <div className="h-52" role="img" aria-label="Net cents by platform">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={platforms}>
+          <div className="h-64 rounded-xl border border-[#E2E8F0] p-3 dark:border-[#263548]" role="img" aria-label="Net income in US dollars by platform">
+            <h2 className="mb-2 text-base font-semibold">Earnings by platform (USD)</h2>
+            <ResponsiveContainer width="100%" height="85%">
+              <BarChart data={(platforms as Array<{ platform: string; net_cents?: number }>).map((row) => ({ platform: row.platform, net: (row.net_cents || 0) / 100 }))}>
                 <XAxis dataKey="platform" />
                 <YAxis />
-                <Tooltip />
-                <Bar dataKey="net_cents" fill="#087F8C" name="Net cents" />
+                <Tooltip formatter={(value) => dollars(Math.round(Number(value) * 100))} />
+                <Bar dataKey="net" fill="#12304A" name="Net before tax USD" />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -151,13 +155,17 @@ function usd(value: unknown): string {
 }
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-[#263548] dark:bg-[#0F172A]"><p className="text-sm text-[#64748B] dark:text-[#94A3B8]">{label}</p><p className="mt-1 text-3xl font-semibold text-[#12304A] dark:text-white">{value}</p>{hint && <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">{hint}</p>}</div>;
+  return <div className="kpi-card rounded-xl border border-[#E2E8F0] bg-white p-5 dark:border-[#263548] dark:bg-[#111C2E]"><p className="text-sm text-[#475569] dark:text-[#94A3B8]">{label}</p><p className="mt-1 text-[28px] font-semibold leading-tight text-[#12304A] dark:text-white">{value}</p>{hint && <p className="mt-1 text-xs text-[#475569] dark:text-[#94A3B8]">{hint}</p>}</div>;
+}
+
+function dollars(cents: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 }
 
 export function Earnings() {
   const { token } = useAuth();
   const { data, error, loading, reload } = useLoad<{ items: Array<Record<string, string | number>>; total: number }>(token ? "/api/v1/earnings?limit=100" : null);
-  const statement = useLoad<Record<string, unknown>>(token ? "/api/v1/earnings/statement" : null);
+  const statement = useLoad<Record<string, string>>(token ? "/api/v1/earnings/statement" : null);
   const [query, setQuery] = useState("");
   const [platform, setPlatform] = useState("all");
   const [message, setMessage] = useState("");
@@ -185,7 +193,7 @@ export function Earnings() {
   return (
     <Panel title="Earnings ledger">
       {error && <ErrorText error={error} />}
-      <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">Gross ${String(statement.data?.gross ?? "loading")}. Operating costs ${String(statement.data?.operating_expenses ?? "loading")}. Estimated take-home ${String(statement.data?.true_net ?? "loading")}.</p>
+      <p className="text-sm text-[#475569] dark:text-[#94A3B8]">{statement.loading || !statement.data ? "Loading the statement…" : `Gross $${statement.data.gross}. Operating costs $${statement.data.operating_expenses}. Estimated take-home $${statement.data.true_net}.`}</p>
       <div className="my-3 flex flex-wrap gap-2">
         <input aria-label="Search platform" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter platform" className="rounded border px-2 py-1" />
         <select aria-label="Platform" value={platform} onChange={(event) => setPlatform(event.target.value)} className="rounded border px-2 py-1"><option value="all">All platforms</option>{["uber", "lyft", "doordash", "instacart", "amazon_flex"].map((name) => <option key={name}>{name}</option>)}</select>
@@ -698,9 +706,40 @@ export function SecurityPage() {
   return <Panel title="Security controls"><ul className="list-disc pl-5"><li>Passwords are hashed with bcrypt.</li><li>Access tokens expire. Refresh tokens are a separate type.</li><li>Roles are checked on the server.</li><li>Account numbers are stored masked.</li><li>The local JWT secret in `.env.example` is a demo default and must be replaced before any shared deployment.</li></ul></Panel>;
 }
 
+const DOC_LINKS = [
+  ["implementation", "Getting started"],
+  ["architecture", "Architecture"],
+  ["ml", "Machine learning"],
+  ["risk", "RiskShield"],
+  ["aml", "AML-inspired monitoring"],
+  ["api", "API reference"],
+  ["security", "Security"],
+  ["evaluation", "Model evaluation"],
+  ["detectra", "Detectra alignment"],
+  ["verification", "Known limitations"],
+];
+
 export function Doc({ slug, title }: { slug: string; title: string }) {
-  const { data, error } = useLoad<{ markdown: string }>(`/api/v1/docs/${slug}`);
-  return <Panel title={title}>{error && <ErrorText error={error} />}<article className="whitespace-pre-wrap text-sm">{data?.markdown}</article></Panel>;
+  const { data, error, loading } = useLoad<{ markdown: string }>(`/api/v1/docs/${slug}`);
+  return (
+    <Panel title={title}>
+      <nav aria-label="Documentation sections" className="mb-4 flex flex-wrap gap-2">
+        {DOC_LINKS.map(([id, label]) => <a key={id} className="rounded border border-[#E2E8F0] px-2 py-1 text-sm text-[#087F8C]" href={id === "implementation" ? "/docs" : `/${id === "api" ? "documentation" : id === "detectra" ? "security" : "architecture"}`}>{label}</a>)}
+      </nav>
+      {loading && <p>Loading this document…</p>}
+      {error && <ErrorText error={error} />}
+      {!loading && !error && !data?.markdown && <p>This document has no stored text.</p>}
+      <article className="max-w-3xl space-y-2 text-sm leading-6">
+        {(data?.markdown || "").split("\n").map((line, index) => {
+          if (line.startsWith("# ")) return <h2 key={index} className="pt-2 text-xl font-semibold">{line.slice(2)}</h2>;
+          if (line.startsWith("## ")) return <h3 key={index} className="pt-2 text-lg font-semibold">{line.slice(3)}</h3>;
+          if (!line.trim()) return null;
+          return <p key={index}>{line}</p>;
+        })}
+      </article>
+      <p className="mt-4 text-xs text-[#475569]">GigPulse is an independent educational project. It is not integrated with or certified by LEADS Corporation. Detectra is referenced only from the public page at leads.com.bd.</p>
+    </Panel>
+  );
 }
 
 export function Presentation() {

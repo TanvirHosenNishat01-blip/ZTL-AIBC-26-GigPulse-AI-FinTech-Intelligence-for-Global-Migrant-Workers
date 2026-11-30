@@ -54,16 +54,16 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="grid min-h-[calc(100vh-64px)] md:grid-cols-[240px_1fr]">
-        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} overflow-y-auto border-r border-[#E2E8F0] bg-white p-3 dark:border-[#263548] dark:bg-[#0F172A]`}>
+      <div className={`app-shell ${open ? "sidebar-open" : "sidebar-hidden"}`}>
+        <nav aria-label="Primary" className={`sidebar ${open ? "block" : "hidden"} overflow-y-auto border-r border-[#E2E8F0] bg-white p-3 dark:border-[#263548] dark:bg-[#0F172A]`}>
           <ul className="space-y-1 text-sm">
             {nav.map((item) => (
               <li key={item.to}>
-                <NavLink to={item.to} className={({ isActive }) => `block rounded px-3 py-2 ${isActive ? "bg-navy text-white" : "hover:bg-white dark:hover:bg-[#111C2E]"}`} onClick={() => setOpen(false)}>{item.label}</NavLink>
+                <NavLink to={item.to} className={({ isActive }) => `block rounded px-3 py-2 ${isActive ? "bg-navy text-white" : "hover:bg-[#F5F7FA] dark:hover:bg-[#182538]"}`} onClick={() => { if (window.innerWidth < 768) setOpen(false); }}>{item.label}</NavLink>
                 {item.children && (
-                  <ul className="ml-3 border-l border-line pl-2">
+                  <ul className="ml-3 border-l border-[#E2E8F0] pl-2 dark:border-[#263548]">
                     {item.children.map((child) => (
-                      <li key={child.to}><NavLink to={child.to} className={({ isActive }) => `block rounded px-2 py-1 ${isActive ? "text-teal" : "text-muted dark:text-slate-400"}`} onClick={() => setOpen(false)}>{child.label}</NavLink></li>
+                      <li key={child.to}><NavLink to={child.to} className={({ isActive }) => `block rounded px-2 py-1 ${isActive ? "text-[#087F8C]" : "text-[#475569] dark:text-[#94A3B8]"}`} onClick={() => { if (window.innerWidth < 768) setOpen(false); }}>{child.label}</NavLink></li>
                     ))}
                   </ul>
                 )}
@@ -71,7 +71,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 space-y-4 overflow-y-auto p-4 md:p-6">
+        <main className="main-content space-y-4 p-4 md:p-6">
           <p className="text-xs uppercase tracking-wide text-[#475569] dark:text-[#94A3B8]">{crumb}</p>
           {children}
         </main>

@@ -15,6 +15,7 @@ test("analyst demo shows RiskShield and can open rules", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "RiskShield" })).toBeVisible();
   await page.getByRole("button", { name: /Normal payout/ }).click();
   await expect(page.getByText(/Fraud probability/)).toBeVisible();
+  await page.screenshot({ path: "../docs/evidence/v5/riskshield.png" });
   await page.goto("/rule-engine");
   await expect(page.getByText("Rapid repeated transfers")).toBeVisible();
   await page.goto("/fraud-alerts");
@@ -23,8 +24,37 @@ test("analyst demo shows RiskShield and can open rules", async ({ page }) => {
   await expect(page.getByText("100%")).toBeVisible();
 });
 
+test("dashboard stays wide after leaving the demo route", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 800 });
+  await page.goto("/demo-user");
+  await expect(page.getByText("$4201.00")).toBeVisible();
+  await page.screenshot({ path: "../docs/evidence/v5/demo-user.png" });
+  const before = await page.locator(".main-content").boundingBox();
+  await page.goto("/app");
+  await expect(page.getByText("$4201.00")).toBeVisible();
+  await page.screenshot({ path: "../docs/evidence/v5/app-sidebar-open.png" });
+  const after = await page.locator(".main-content").boundingBox();
+  expect(after?.width ?? 0).toBeGreaterThan(800);
+  expect(Math.abs((after?.width ?? 0) - (before?.width ?? 0))).toBeLessThan(40);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.screenshot({ path: "../docs/evidence/v5/app-sidebar-hidden.png" });
+  const collapsed = await page.locator(".main-content").boundingBox();
+  expect(collapsed?.width ?? 0).toBeGreaterThan((after?.width ?? 0) + 100);
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.getByRole("link", { name: "Earnings" }).click();
+  await expect(page.getByRole("cell", { name: "uber" }).first()).toBeVisible();
+  await expect(page.getByText("$loading")).toHaveCount(0);
+  await page.goto("/earnings");
+  await page.screenshot({ path: "../docs/evidence/v5/earnings.png" });
+  await page.goto("/docs");
+  await page.screenshot({ path: "../docs/evidence/v5/docs.png" });
+  await expect(page.getByText("Getting started")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Phase 1 — Foundation" })).toBeVisible();
+});
+
 test("public landing does not use the analyst sidebar", async ({ page }) => {
   await page.goto("/");
+  await page.screenshot({ path: "../docs/evidence/v5/landing.png" });
   await expect(page.getByRole("heading", { name: /Work smarter/i })).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(0);
 });

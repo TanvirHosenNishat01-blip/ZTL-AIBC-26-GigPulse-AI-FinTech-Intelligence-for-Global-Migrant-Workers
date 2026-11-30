@@ -35,6 +35,54 @@ body {
   outline-offset: 2px;
 }
 
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  min-height: calc(100dvh - 64px);
+}
+
+.app-shell.sidebar-open {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 768px) {
+  .app-shell.sidebar-open {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+
+  .app-shell.sidebar-hidden {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app-shell.sidebar-open .sidebar {
+    grid-column: 1;
+  }
+
+  .app-shell.sidebar-open .main-content {
+    grid-column: 2;
+  }
+
+  .app-shell.sidebar-hidden .main-content {
+    grid-column: 1;
+  }
+}
+
+.main-content {
+  min-width: 0;
+  width: 100%;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 16px;
+}
+
+.kpi-card {
+  min-width: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;
