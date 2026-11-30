@@ -181,9 +181,24 @@ The backend follows a clean **Layered Service + Pure Domain** architecture power
 ## Quickstart: Running Locally
 
 ### 1. Backend Setup
+
+#### On Windows (Git Bash / UCRT64 / MSYS2):
+```bash
+source .venv/Scripts/activate
+PYTHONPATH=".:backend" uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+#### On Windows (PowerShell):
+```powershell
+.venv\Scripts\Activate.ps1
+$env:PYTHONPATH=".;backend"
+uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+#### On Linux / macOS:
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\Activate.ps1
+source .venv/bin/activate
 pip install -r backend/requirements.txt
 PYTHONPATH=".:backend" uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
