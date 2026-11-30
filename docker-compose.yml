@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: gigpulse
+      POSTGRES_PASSWORD: gigpulse
+      POSTGRES_DB: gigpulse
+    ports:
+      - "5432:5432"
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/Dockerfile.api
+    environment:
+      DATABASE_URL: postgresql+psycopg://gigpulse:gigpulse@postgres:5432/gigpulse
+      JWT_SECRET: local-demo-only-change-me
+      SEED_ON_START: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
