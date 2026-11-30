@@ -1,0 +1,41 @@
+{
+  "generator_version": "gigpulse-synth-1",
+  "seed": 42,
+  "rows": 102370,
+  "users": 2180,
+  "positive_rate": 0.016645501611800333,
+  "families": {
+    "legit": 89214,
+    "legit_remittance": 4656,
+    "legit_new_device": 3362,
+    "legit_travel": 2719,
+    "night_mule": 1080,
+    "legit_holiday": 447,
+    "legit_repeat_expense": 268,
+    "takeover": 255,
+    "instant_burst": 250,
+    "remit_spike": 61,
+    "duplicate_payout": 58
+  },
+  "held_out_family": "night_mule",
+  "feature_columns": [
+    "log_amount",
+    "hour",
+    "dow",
+    "channel_code",
+    "amount_vs_median",
+    "tx_count_1h",
+    "tx_count_24h",
+    "log_rolling_value_24h",
+    "log_seconds_since_prev",
+    "beneficiary_changes_7d",
+    "new_device",
+    "instant_ratio_7d",
+    "expense_income_ratio",
+    "remittance_count_30d",
+    "account_age_days",
+    "failed_count_24h",
+    "geo_bucket"
+  ],
+  "label_not_used_as_feature": true
+}

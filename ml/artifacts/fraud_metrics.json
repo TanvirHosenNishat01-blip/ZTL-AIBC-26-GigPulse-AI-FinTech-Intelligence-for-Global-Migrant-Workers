@@ -1,0 +1,190 @@
+{
+  "generator_version": "gigpulse-synth-1",
+  "seed": 42,
+  "rows": 102370,
+  "positive_rate": 0.016645501611800333,
+  "split": {
+    "train": 71659,
+    "validation": 15355,
+    "test": 15356
+  },
+  "champion": "random_forest",
+  "champion_selection": "Highest validation PR-AUC. Models within 0.01 PR-AUC were broken by lower model-only p95 latency.",
+  "comparison": {
+    "logistic_regression": {
+      "val_pr_auc": 0.4647,
+      "model_only_p95_ms": 0.0664
+    },
+    "random_forest": {
+      "val_pr_auc": 0.7418,
+      "model_only_p95_ms": 2.0512
+    },
+    "xgboost": {
+      "val_pr_auc": 0.629,
+      "model_only_p95_ms": 0.1801
+    },
+    "lightgbm": {
+      "val_pr_auc": 0.6295,
+      "model_only_p95_ms": 0.3755
+    }
+  },
+  "optuna_trials": {
+    "logistic_regression": 4,
+    "xgboost": 4,
+    "lightgbm": 4,
+    "random_forest": 0
+  },
+  "test_reports": {
+    "supervised_ml": {
+      "threshold": 0.04672897196261682,
+      "accuracy": 0.9430190153685856,
+      "precision": 0.6759041803663692,
+      "recall": 0.8860837438423645,
+      "f1": 0.7668531841193712,
+      "f2": 0.8342028985507246,
+      "pr_auc": 0.6451323352249582,
+      "roc_auc": 0.9187570356321361,
+      "false_positive_rate": 0.0502475968540635,
+      "false_negative_rate": 0.11391625615763547,
+      "brier": 0.07641970519615322,
+      "confusion": {
+        "tn": 13042,
+        "fp": 690,
+        "fn": 185,
+        "tp": 1439
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "rules_only": {
+      "threshold": 0.3,
+      "accuracy": 0.8959364417817139,
+      "precision": 0.5127701375245579,
+      "recall": 0.32142857142857145,
+      "f1": 0.3951551854655564,
+      "f2": 0.34735161032738887,
+      "pr_auc": 0.32198052526167253,
+      "roc_auc": 0.6456937267810687,
+      "false_positive_rate": 0.036120011651616664,
+      "false_negative_rate": 0.6785714285714286,
+      "brier": 0.0873427324824173,
+      "confusion": {
+        "tn": 13236,
+        "fp": 496,
+        "fn": 1102,
+        "tp": 522
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "anomaly_only": {
+      "threshold": 0.9673436520566974,
+      "accuracy": 0.9180776243813493,
+      "precision": 0.7541666666666667,
+      "recall": 0.33435960591133007,
+      "f1": 0.46331058020477817,
+      "f2": 0.3762472283813747,
+      "pr_auc": 0.4825521167536411,
+      "roc_auc": 0.8827407648023602,
+      "false_positive_rate": 0.012889600932129333,
+      "false_negative_rate": 0.6656403940886699,
+      "brier": 0.2110937004511776,
+      "confusion": {
+        "tn": 13555,
+        "fp": 177,
+        "fn": 1081,
+        "tp": 543
+      },
+      "support_positive": 1624,
+      "support": 15356
+    },
+    "hybrid": {
+      "threshold": 0.28,
+      "accuracy": 0.919119562386038,
+      "precision": 0.6883629191321499,
+      "recall": 0.42980295566502463,
+      "f1": 0.5291887793783169,
+      "f2": 0.4647137150466045,
+      "pr_auc": 0.6994110663018435,
+      "roc_auc": 0.9584561841098925,
+      "false_positive_rate": 0.023011942907078357,
+      "false_negative_rate": 0.5701970443349754,
+      "brier": 0.06708271307664158,
+      "confusion": {
+        "tn": 13416,
+        "fp": 316,
+        "fn": 926,
+        "tp": 698
+      },
+      "support_positive": 1624,
+      "support": 15356
+    }
+  },
+  "held_out_night_mule_supervised": {
+    "threshold": 0.04672897196261682,
+    "accuracy": 0.8333333333333334,
+    "precision": 1.0,
+    "recall": 0.8333333333333334,
+    "f1": 0.9090909090909091,
+    "f2": 0.8620689655172413,
+    "pr_auc": null,
+    "roc_auc": null,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.16666666666666666,
+    "brier": 0.9045511219948015,
+    "confusion": {
+      "tn": 0,
+      "fp": 0,
+      "fn": 180,
+      "tp": 900
+    },
+    "support_positive": 1080,
+    "support": 1080
+  },
+  "psi_train_vs_test": {
+    "log_amount": 0.029912130661875168,
+    "tx_count_1h": 0.0,
+    "amount_vs_median": 0.008984027743537303,
+    "new_device": 0.0
+  },
+  "ks_calibrated_score_val_vs_test": 0.13824862893630807,
+  "review_workload": {
+    "alerts_per_1000": 66.03282104714769,
+    "fraud_prevalence_per_1000": 105.75670747590519,
+    "note": "Workload is the share of synthetic test events at or above the validation-chosen hybrid threshold."
+  },
+  "synthetic": true,
+  "shap_summary": "unavailable: TypeError: only integer scalar arrays can be converted to a scalar index",
+  "artifact_sha256": "70957d7c9f861707fab27e70ab60f69acf38d1f057318570ca6190f0b081cd68",
+  "snapshot": {
+    "features": [
+      4.5081084731449605,
+      4.0,
+      4.0,
+      1.0,
+      1.0738214883943529,
+      1.0,
+      1.0,
+      4.5081084731449605,
+      11.431192056882042,
+      0.0,
+      0.0,
+      0.0,
+      0.1835940877540113,
+      2.0,
+      28.042698491041666,
+      0.0,
+      0.0
+    ],
+    "calibrated_probability": 0.0
+  },
+  "trained_at": "2026-11-30T10:29:15.120055+00:00",
+  "domain_note": "Synthetic gig payouts, wallets, and remittances. PaySim was not downloaded or merged. PaySim models mobile-money step transactions and uses a different schema.",
+  "calibrator": "isotonic",
+  "validation_brier": {
+    "raw": 0.0033907663350103276,
+    "platt": 0.00421150899697326,
+    "isotonic": 0.0019002197200720008
+  },
+  "calibrator_selection": "Lowest Brier score on the validation split. Test labels were not used to choose the calibrator."
+}

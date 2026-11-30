@@ -1,0 +1,40 @@
+{
+  "seed": 42,
+  "rows": 8000,
+  "champion": "xgboost",
+  "selection": "Lowest validation MAE. Candidates within $0.15 MAE were broken by lower p95 latency. The historical median is always a candidate.",
+  "comparison": {
+    "historical_median": {
+      "val_mae": 3.5117,
+      "p95_ms": 0.01
+    },
+    "linear_regression": {
+      "val_mae": 3.7853,
+      "p95_ms": 0.0488
+    },
+    "random_forest": {
+      "val_mae": 3.286,
+      "p95_ms": 2.7153
+    },
+    "xgboost": {
+      "val_mae": 3.0881,
+      "p95_ms": 0.1696
+    },
+    "lightgbm": {
+      "val_mae": 3.1249,
+      "p95_ms": 0.2346
+    }
+  },
+  "baseline_val_mae": 3.511688313112469,
+  "test": {
+    "mae": 3.098192525084223,
+    "rmse": 3.910294753557161,
+    "r2": 0.5700985151933746,
+    "wape": 0.13933181248546755,
+    "interval_abs_q90": 6.418869168588041,
+    "interval_coverage_90_nominal": 0.9083333333333333
+  },
+  "synthetic": true,
+  "artifact_sha256": "eac8bba47b21544ba14c847e59ecd66977eab49e86e3757c6facb5289cbd1568",
+  "trained_at": "2026-11-30T10:25:03.413142+00:00"
+}
