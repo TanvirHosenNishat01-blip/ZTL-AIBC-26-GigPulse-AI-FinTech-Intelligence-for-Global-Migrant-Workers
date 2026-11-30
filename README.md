@@ -12,6 +12,36 @@ Gig payouts report gross income without accounting for platform deductions, inst
 
 ---
 
+## Application Screenshots
+
+The following screenshots are captured from the supplied GigPulse AI application walkthrough, using the synthetic demo workspaces. They illustrate the interface; they are not independent test or performance evidence.
+
+### Worker Dashboard — True Net Income Intelligence
+
+![GigPulse worker dashboard showing income KPIs, daily income trends and earnings by platform](docs/screenshots/02-worker-dashboard.jpg)
+
+### Gig Work & Financial Management
+
+| Public Landing & Pay Simulator | Multi-Platform Earnings Ledger |
+| --- | --- |
+| ![Landing page and interactive pay simulator](docs/screenshots/01-landing.jpg) | ![Earnings ledger with financial totals and transaction rows](docs/screenshots/03-earnings-ledger.jpg) |
+| **AI Shift Optimizer** | **Cross-Border Remittance Simulator** |
+| ![OR-Tools shift optimization results and weekly schedule](docs/screenshots/04-shift-optimizer.jpg) | ![Synthetic remittance provider comparison](docs/screenshots/05-remittance.jpg) |
+
+### RiskShield — Financial Risk Intelligence & Investigation
+
+| Fraud Alert Queue | Investigation Workspace |
+| --- | --- |
+| ![Fraud alert queue with risk scores and case actions](docs/screenshots/06-fraud-alerts.jpg) | ![Investigation board with case creation and status columns](docs/screenshots/07-investigations.jpg) |
+| **Model Registry** | **Configurable Rule Engine** |
+| ![Income and fraud champion model registry with feature schemas](docs/screenshots/08-model-registry.jpg) | ![Rule engine with severity, weights and active status](docs/screenshots/09-rule-engine.jpg) |
+
+### Governance & Audit Trail
+
+![Audit chain verification interface showing synthetic audit events](docs/screenshots/10-audit-chain.jpg)
+
+---
+
 ## End-to-End System Workflow
 
 ### 1. High-Level Architecture & Data Flow
@@ -184,13 +214,17 @@ The backend follows a clean **Layered Service + Pure Domain** architecture power
 
 #### On Windows (Git Bash / UCRT64 / MSYS2):
 ```bash
+python -m venv .venv
 source .venv/Scripts/activate
+pip install -r backend/requirements.txt
 PYTHONPATH=".:backend" uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
 #### On Windows (PowerShell):
 ```powershell
+python -m venv .venv
 .venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
 $env:PYTHONPATH=".;backend"
 uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
@@ -270,7 +304,7 @@ npx playwright test
 ## Project Structure
 
 ```text
-├── backend/          # FastAPI routes, Alembic migrations, database models
+├── backend/          # FastAPI routes, database configuration and models
 ├── frontend/         # React SPA, Tailwind styles, Recharts views, E2E tests
 │   ├── src/          # App.tsx, pages.tsx, ui.tsx, auth.tsx, lib/
 │   └── e2e/          # Playwright test specs
@@ -288,3 +322,12 @@ npx playwright test
 - **Authorization**: Server-side role validation on all protected endpoints.
 - **Data Protection**: Account and routing numbers are masked at rest.
 - **No Live Financial Integration**: Prototype does not connect to live banking networks or exchange live money.
+
+
+## Research Limitations
+
+- Financial events, demo identities and model evaluation data are synthetic; reported results do not establish real-world banking performance.
+- A high review-priority score is not a finding of fraud or money laundering. Analyst review is required.
+- SHA-256 hash chaining is tamper-evident, not immutable storage.
+- Tax and remittance calculations are educational estimates. No live money transfers or regulated financial services are provided.
+- This README describes the supplied project documentation and recorded demo. Repository execution, security controls and model results were not independently verified for this documentation update.
