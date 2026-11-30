@@ -9,11 +9,22 @@ function useLoad<T>(path: string | null) {
   const { token } = useAuth();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(Boolean(path));
   useEffect(() => {
-    if (!path) return;
-    api<T>(path, {}, token).then(setData).catch((reason: Error) => setError(reason.message));
+    if (!path) {
+      setLoading(false);
+      return;
+    }
+    let cancel = false;
+    setLoading(true);
+    setError("");
+    api<T>(path, {}, token)
+      .then((next) => { if (!cancel) setData(next); })
+      .catch((reason: Error) => { if (!cancel) setError(reason.message); })
+      .finally(() => { if (!cancel) setLoading(false); });
+    return () => { cancel = true; };
   }, [path, token]);
-  return { data, error, reload: () => path && api<T>(path, {}, token).then(setData) };
+  return { data, error, loading, reload: () => path && api<T>(path, {}, token).then(setData) };
 }
 
 export function Landing() {
@@ -67,12 +78,13 @@ export function Dashboard() {
       <LoginPanel />
       <Panel title="Worker dashboard">
         {error && <ErrorText error={error} />}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Stat label={t.income} value={usd(data?.total_income)} />
-          <Stat label={t.net} value={usd(data?.true_net_income)} />
-          <Stat label={t.hourly} value={data?.net_hourly ? `$${data.net_hourly}` : "No online hours"} />
-          <Stat label={t.expenses} value={usd(data?.expenses)} />
-          <Stat label={t.reserve} value={usd(data?.reserve)} />
+        {!token && <p>Sign in or open the worker demo to load your records.</p>}
+        {token && !data && !error && <p>Loading your financial records…</p>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label={t.income} value={data ? usd(data.total_income) : "Loading"} hint="All recorded gross pay, tips, and bonuses" />
+          <Stat label={t.net} value={data ? usd(data.true_net_income) : "Loading"} hint="Gross minus fees, operating costs, and the tax reserve" />
+          <Stat label={t.hourly} value={data ? (data.net_hourly ? `$${data.net_hourly}` : "No online hours") : "Loading"} hint="True net divided by unique online hours" />
+          <Stat label={t.expenses} value={data ? usd(data.expenses) : "Loading"} hint="Fuel, maintenance, depreciation, tolls, and instant fees" />
           <div className="rounded border border-line p-3"><p className="text-sm">{t.safety}</p><RiskBadge band={safety.status} /></div>
         </div>
         {guidance && <p className="mt-3 text-sm">{guidance.model} {guidance.disclaimer}</p>}
@@ -84,8 +96,8 @@ export function Dashboard() {
                 <XAxis dataKey="day" hide />
                 <YAxis />
                 <Tooltip />
-                <Line dataKey="gross_cents" name="Gross cents" stroke="#12304A" dot={false} />
-                <Line dataKey="net_cents" name="Net cents" stroke="#15803D" dot={false} />
+                <Line dataKey="gross_cents" name="Gross cents" stroke="#2DD4BF" dot={false} />
+                <Line dataKey="net_cents" name="Net cents" stroke="#4ADE80" dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -111,42 +123,66 @@ function usd(value: unknown): string {
   return text.startsWith("$") ? text : `$${text}`;
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return <div className="rounded border border-line p-3"><p className="text-sm text-stone-600">{label}</p><p className="font-serif text-2xl">{value}</p></div>;
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 dark:border-[#263548] dark:bg-[#0F172A]"><p className="text-sm text-[#64748B] dark:text-[#94A3B8]">{label}</p><p className="mt-1 text-3xl font-semibold text-[#12304A] dark:text-white">{value}</p>{hint && <p className="mt-1 text-xs text-[#64748B] dark:text-[#94A3B8]">{hint}</p>}</div>;
 }
 
 export function Earnings() {
   const { token } = useAuth();
-  const { data, error } = useLoad<{ items: Array<Record<string, string | number>> }>(token ? "/api/v1/earnings?limit=12" : null);
+  const { data, error, loading, reload } = useLoad<{ items: Array<Record<string, string | number>>; total: number }>(token ? "/api/v1/earnings?limit=100" : null);
   const statement = useLoad<Record<string, unknown>>(token ? "/api/v1/earnings/statement" : null);
+  const [query, setQuery] = useState("");
+  const [platform, setPlatform] = useState("all");
   const [message, setMessage] = useState("");
+  const rows = (data?.items || []).filter((row) => (platform === "all" || row.platform === platform) && String(row.platform).includes(query.toLowerCase()));
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const file = new FormData(event.currentTarget).get("file");
     const body = new FormData();
     body.set("file", file as File);
     try {
-      const result = await api<{ accepted: number; errors: unknown[] }>("/api/v1/earnings/import", { method: "POST", body }, token);
-      setMessage(`Accepted ${result.accepted}. Rejected ${result.errors.length}.`);
+      const result = await api<{ accepted: number; errors: Array<{ row: number; message: string }> }>("/api/v1/earnings/import", { method: "POST", body }, token);
+      setMessage(`Accepted ${result.accepted}. Rejected ${result.errors.length}. ${result.errors.map((item) => `Row ${item.row}: ${item.message}`).join(" ")}`);
+      await reload();
     } catch (reason) {
       setMessage(reason instanceof Error ? reason.message : "Import failed");
     }
   }
+  async function addManual(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await api("/api/v1/earnings", { method: "POST", body: JSON.stringify({ platform: form.get("platform"), started_at: form.get("started"), ended_at: form.get("ended"), gross_cents: Math.round(Number(form.get("gross")) * 100), payout_reference: form.get("reference") }) }, token);
+    setMessage("Manual earning saved.");
+    await reload();
+  }
   return (
-    <Panel title="Earnings">
+    <Panel title="Earnings ledger">
       {error && <ErrorText error={error} />}
-      <p>True net {String(statement.data?.true_net ?? "—")} · hourly {String(statement.data?.true_net_hourly ?? "not available")}</p>
-      <form onSubmit={onSubmit} className="my-3 flex flex-wrap items-center gap-2">
+      <p className="text-sm text-[#64748B] dark:text-[#94A3B8]">Gross ${String(statement.data?.gross ?? "loading")}. Operating costs ${String(statement.data?.operating_expenses ?? "loading")}. Estimated take-home ${String(statement.data?.true_net ?? "loading")}.</p>
+      <div className="my-3 flex flex-wrap gap-2">
+        <input aria-label="Search platform" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Filter platform" className="rounded border px-2 py-1" />
+        <select aria-label="Platform" value={platform} onChange={(event) => setPlatform(event.target.value)} className="rounded border px-2 py-1"><option value="all">All platforms</option>{["uber", "lyft", "doordash", "instacart", "amazon_flex"].map((name) => <option key={name}>{name}</option>)}</select>
+      </div>
+      <form onSubmit={onSubmit} className="mb-3 flex flex-wrap items-center gap-2">
         <input aria-label="Earnings CSV" type="file" name="file" accept=".csv" required />
-        <button className="rounded bg-ink px-3 py-1 text-paper" type="submit">Import CSV</button>
+        <button className="rounded bg-[#12304A] px-3 py-1 text-white" type="submit">Import CSV</button>
       </form>
-      {message && <p>{message}</p>}
+      <form onSubmit={addManual} className="mb-3 grid gap-2 md:grid-cols-5">
+        <select name="platform" aria-label="New platform">{["uber", "lyft", "doordash", "instacart", "amazon_flex"].map((name) => <option key={name}>{name}</option>)}</select>
+        <input name="started" type="datetime-local" required aria-label="Start" />
+        <input name="ended" type="datetime-local" required aria-label="End" />
+        <input name="gross" type="number" min="0" step="0.01" placeholder="Gross USD" required aria-label="Gross dollars" />
+        <button className="rounded border px-3 py-1" type="submit">Add row</button>
+      </form>
+      {message && <p className="mb-2 text-sm">{message}</p>}
+      {loading && <p>Loading earnings…</p>}
+      {!loading && rows.length === 0 && <p>No earnings match this filter. Import a CSV or add a row.</p>}
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead><tr><th>Platform</th><th>Start</th><th>Gross cents</th><th>Status</th></tr></thead>
+          <thead><tr className="text-[#64748B]"><th>Platform</th><th>Start</th><th>Gross</th><th>Status</th><th>Reference</th></tr></thead>
           <tbody>
-            {(data?.items || []).map((row) => (
-              <tr key={String(row.id)} className="border-t border-line"><td>{row.platform}</td><td>{String(row.started_at).slice(0, 16)}</td><td>{row.gross_cents}</td><td>{row.payout_status}</td></tr>
+            {rows.map((row) => (
+              <tr key={String(row.id)} className="border-t border-[#E2E8F0] dark:border-[#263548]"><td className="py-2">{row.platform}</td><td>{String(row.started_at).slice(0, 16)}</td><td>${(Number(row.gross_cents) / 100).toFixed(2)}</td><td>{row.payout_status}</td><td>{row.payout_reference}</td></tr>
             ))}
           </tbody>
         </table>
@@ -223,8 +259,12 @@ export function Tax() {
   return (
     <Panel title="Tax reserve">
       {error && <ErrorText error={error} />}
-      <p>{String(data?.disclaimer || "")}</p>
-      <p className="mt-2">Method {String(data?.method || method)}. Self-employment estimate {String(data?.self_employment_tax || "—")}. Income-tax reserve {String(data?.income_tax_reserve || "—")}.</p>
+      <p className="rounded bg-amber-50 p-2 text-sm text-[#92400E]">{String(data?.disclaimer || "Educational estimate. Not a tax return.")}</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-3">
+        <Stat label="Method" value={String(data?.method || method)} hint="Mileage and actual vehicle costs are not deducted together" />
+        <Stat label="Self-employment estimate" value={data ? `$${data.self_employment_tax}` : "Loading"} hint="Uses the published 15.3% rate when the jurisdiction is US" />
+        <Stat label="Income-tax reserve" value={data ? `$${data.income_tax_reserve}` : "Loading"} hint="Flat demo rate, not an IRS bracket" />
+      </div>
       <div className="mt-3 flex gap-2">
         <button type="button" className="rounded border px-2 py-1" onClick={() => save("mileage")}>Mileage method</button>
         <button type="button" className="rounded border px-2 py-1" onClick={() => save("actual")}>Actual cost method</button>
@@ -266,7 +306,9 @@ export function Career() {
     <Panel title="Career studio">
       {error && <ErrorText error={error} />}
       <p>{String(data?.runway_note || "")}</p>
-      <ul className="mt-3 space-y-2">{options.map((item) => <li key={String(item.code)}>{item.title}: illustrative ${item.salary_low}–${item.salary_high}. {item.salary_label}</li>)}</ul>
+      <p className="text-sm">Weekly study target: {String(data?.weekly_study_hours ?? "loading")} hours. These hours can be blocked on the shift planner.</p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">{options.map((item) => <article key={String(item.code)} className="rounded-xl border border-[#E2E8F0] p-3 dark:border-[#263548]"><h2 className="font-semibold">{item.title}</h2><p className="text-sm text-[#64748B] dark:text-[#94A3B8]">Illustrative range ${item.salary_low}–${item.salary_high}. {item.salary_label}</p></article>)}</div>
+      <ul className="mt-3 list-disc pl-5 text-sm">{((data?.credential_checklist || []) as string[]).map((item) => <li key={item}>{item}</li>)}</ul>
     </Panel>
   );
 }
@@ -308,7 +350,7 @@ export function Copilot() {
 
 export function Memory() {
   const { token } = useAuth();
-  const { data, error } = useLoad<Record<string, string | number>>(token ? "/api/v1/preferences" : null);
+  const { data, error, loading } = useLoad<Record<string, string | number>>(token ? "/api/v1/preferences" : null);
   const [note, setNote] = useState("");
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -319,13 +361,14 @@ export function Memory() {
   return (
     <Panel title="Account memory">
       {error && <ErrorText error={error} />}
-      <form onSubmit={onSubmit} className="grid gap-2">
-        <label>Language<select name="language" defaultValue={String(data?.language || "en")} className="ml-2 rounded border px-2 py-1"><option value="en">English</option><option value="bn">Bangla</option><option value="es">Spanish</option></select></label>
-        <label>Savings goal in cents<input name="goal" type="number" min="0" defaultValue={Number(data?.savings_goal_cents || 50000)} className="ml-2 rounded border px-2 py-1" /></label>
-        <input name="work" aria-label="Work preferences" placeholder="Work preferences" defaultValue={String(data?.work_note || "")} className="rounded border px-2 py-1" />
-        <input name="vehicle" aria-label="Vehicle" placeholder="Vehicle" defaultValue={String(data?.vehicle_note || "")} className="rounded border px-2 py-1" />
-        <input name="remit" aria-label="Remittance preferences" placeholder="Remittance preferences" defaultValue={String(data?.remittance_note || "")} className="rounded border px-2 py-1" />
-        <input name="career" aria-label="Career goals" placeholder="Career goals" defaultValue={String(data?.career_note || "")} className="rounded border px-2 py-1" />
+      {loading && <p>Loading saved preferences…</p>}
+      <form key={String(data?.savings_goal_cents ?? "new")} onSubmit={onSubmit} className="grid gap-3 md:grid-cols-2">
+        <label className="text-sm">Language<select name="language" defaultValue={String(data?.language || "en")} className="mt-1 block w-full rounded border px-2 py-1"><option value="en">English</option><option value="bn">Bangla</option><option value="es">Spanish</option></select></label>
+        <label className="text-sm">Savings goal in cents<input name="goal" type="number" min="0" defaultValue={Number(data?.savings_goal_cents || 50000)} className="mt-1 block w-full rounded border px-2 py-1" /></label>
+        <label className="text-sm">Work preferences<input name="work" defaultValue={String(data?.work_note || "")} className="mt-1 block w-full rounded border px-2 py-1" /></label>
+        <label className="text-sm">Vehicle<input name="vehicle" defaultValue={String(data?.vehicle_note || "")} className="mt-1 block w-full rounded border px-2 py-1" /></label>
+        <label className="text-sm">Remittance goal<input name="remit" defaultValue={String(data?.remittance_note || "")} className="mt-1 block w-full rounded border px-2 py-1" /></label>
+        <label className="text-sm">Career goal<input name="career" defaultValue={String(data?.career_note || "")} className="mt-1 block w-full rounded border px-2 py-1" /></label>
         <div className="flex gap-2"><button className="rounded bg-navy px-3 py-1 text-white" type="submit">Save</button><button type="button" className="rounded border px-3 py-1" onClick={async () => { await api("/api/v1/preferences/reset", { method: "POST" }, token); setNote("Demo preferences reset."); }}>Reset</button></div>
       </form>
       {note && <p className="mt-2 text-sm">{note}</p>}
@@ -335,12 +378,47 @@ export function Memory() {
 
 export function Transactions() {
   const { token } = useAuth();
-  const { data, error } = useLoad<{ items: Array<Record<string, string | number | boolean | null>> }>(token ? "/api/v1/transactions" : null);
+  const { data, error, loading } = useLoad<{ items: Array<Record<string, string | number | boolean | null>> }>(token ? "/api/v1/transactions?limit=50" : null);
+  const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [query, setQuery] = useState("");
+  async function open(id: string) {
+    setSelected(await api(`/api/v1/transactions/${id}`, {}, token));
+  }
+  const rows = (data?.items || []).filter((row) => String(row.channel).includes(query.toLowerCase()) || String(row.id).includes(query));
   return (
-    <Panel title="Synthetic transactions">
+    <Panel title="Transaction monitoring">
       {error && <ErrorText error={error} />}
-      <p className="mb-2 text-sm">These rows are simulated. They are not bank or card-network transactions.</p>
-      <ul className="space-y-2">{(data?.items || []).map((row) => <li key={String(row.id)} className="flex flex-wrap items-center gap-2 border-b border-line py-1">{row.channel} · {row.amount_cents} cents <RiskBadge band={String(row.band || "clear")} /></li>)}</ul>
+      <p className="mb-2 text-sm text-[#64748B] dark:text-[#94A3B8]">Synthetic events only. A score requests review. It is not a finding of fraud. Fraud probability and review priority are different numbers.</p>
+      <input aria-label="Search transactions" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search channel or id" className="mb-3 rounded border px-2 py-1" />
+      {loading && <p>Loading transactions…</p>}
+      {!loading && rows.length === 0 && <p>No synthetic transactions are stored for this account yet. Use the analyst replay control to create one.</p>}
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="text-[#64748B]"><th>When</th><th>Channel</th><th>Amount</th><th>Score</th><th>Status</th></tr></thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={String(row.id)} className="border-t border-[#E2E8F0] dark:border-[#263548]">
+                <td className="py-2">{String(row.occurred_at).slice(0, 16)}</td>
+                <td>{row.channel}</td>
+                <td>${(Number(row.amount_cents) / 100).toFixed(2)}</td>
+                <td><button type="button" className="underline" onClick={() => open(String(row.id))}><RiskBadge band={String(row.band || "clear")} /></button></td>
+                <td>{row.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {selected && (
+        <aside className="mt-4 rounded-xl border border-[#E2E8F0] p-3 dark:border-[#263548]">
+          <h2 className="font-semibold">Transaction inspector</h2>
+          <p className="text-sm">Fraud probability {String(selected.fraud_probability)}. Anomaly {String(selected.anomaly_score)}. Review priority {String(selected.review_priority)}. Action {String(selected.action)}.</p>
+          <p className="text-sm">Model {String(selected.model_version)}. Policy {String(selected.policy_version)}.</p>
+          <ul className="text-sm">{((selected.triggered_rules || []) as Array<{ name: string }>).map((rule) => <li key={rule.name}>Rule: {rule.name}</li>)}</ul>
+          <ul className="text-sm">{((selected.shap || []) as Array<{ feature: string; contribution: number; direction: string }>).map((item) => <li key={item.feature}>{item.feature}: {item.contribution.toFixed(3)} ({item.direction})</li>)}</ul>
+          <p className="text-sm">{String(selected.disclaimer)}</p>
+          <button type="button" className="mt-2 rounded border px-2 py-1" onClick={() => setSelected(null)}>Close</button>
+        </aside>
+      )}
     </Panel>
   );
 }
@@ -380,28 +458,49 @@ export function Models() {
 }
 
 export function Research() {
-  const { data, error } = useLoad<Record<string, { champion?: string; test_reports?: Record<string, { pr_auc?: number; f2?: number }>; test?: { mae?: number } }>>("/api/v1/metrics");
+  const { data, error, loading } = useLoad<Record<string, { champion?: string; positive_rate?: number; rows?: number; comparison?: Record<string, { val_pr_auc?: number }>; test_reports?: Record<string, { pr_auc?: number; f2?: number; confusion?: { tn: number; fp: number; fn: number; tp: number } }>; test?: { mae?: number; interval_coverage_90_nominal?: number } }>>("/api/v1/metrics");
   const fraud = data?.["fraud_metrics.json"];
   const income = data?.["income_metrics.json"];
+  const prBars = Object.entries(fraud?.comparison || {}).map(([name, value]) => ({ name, prAuc: value.val_pr_auc || 0 }));
+  const f2Bars = Object.entries(fraud?.test_reports || {}).map(([name, value]) => ({ name, f2: value.f2 || 0 }));
+  const matrix = fraud?.test_reports?.supervised_ml?.confusion;
   return (
     <Panel title="Research metrics">
       {error && <ErrorText error={error} />}
-      <p>All figures come from the saved evaluation files. They describe synthetic data.</p>
-      <p className="mt-2">Fraud champion: {fraud?.champion}. Supervised test PR-AUC {fraud?.test_reports?.supervised_ml?.pr_auc}. Hybrid test F2 {fraud?.test_reports?.hybrid?.f2}.</p>
-      <p>Income champion: {income?.champion}. Test MAE {income?.test?.mae}.</p>
+      {loading && <p>Loading saved evaluation files…</p>}
+      <p className="text-sm">These charts use the stored evaluation file. They are synthetic. A full precision-recall curve was not saved, so this page does not draw one.</p>
+      <p className="mt-2 text-sm">Champion {fraud?.champion || "loading"}. Rows {fraud?.rows ?? "loading"}. Positive rate {fraud?.positive_rate ? `${(fraud.positive_rate * 100).toFixed(2)}%` : "loading"}. Income test MAE {income?.test?.mae ?? "loading"}.</p>
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={prBars}><XAxis dataKey="name" /><YAxis /><Tooltip /><Bar dataKey="prAuc" fill="#12304A" name="Validation PR-AUC" /></BarChart></ResponsiveContainer></div>
+        <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={f2Bars}><XAxis dataKey="name" /><YAxis /><Tooltip /><Bar dataKey="f2" fill="#087F8C" name="Test F2" /></BarChart></ResponsiveContainer></div>
+      </div>
+      {matrix && <p className="mt-3 text-sm">Supervised confusion matrix: true negative {matrix.tn}, false positive {matrix.fp}, false negative {matrix.fn}, true positive {matrix.tp}.</p>}
     </Panel>
   );
 }
 
 export function Watch() {
   const { token } = useAuth();
-  const [result, setResult] = useState<Record<string, unknown> | null>(null);
+  const list = useLoad<{ items: Array<{ id: string; name: string; list_name: string }>; note: string }>(token ? "/api/v1/watchlist" : null);
+  const [result, setResult] = useState<{ matches: Array<{ watchlist_name: string; score: number; requires_human_review: boolean }>; note: string } | null>(null);
+  const [history, setHistory] = useState<string[]>([]);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const name = String(new FormData(event.currentTarget).get("name"));
-    setResult(await api("/api/v1/watchlist/screen", { method: "POST", body: JSON.stringify({ name }) }, token));
+    const next = await api<{ matches: Array<{ watchlist_name: string; score: number; requires_human_review: boolean }>; note: string }>("/api/v1/watchlist/screen", { method: "POST", body: JSON.stringify({ name }) }, token);
+    setResult(next);
+    setHistory((current) => [`${name}: ${next.matches.length} possible match(es)`, ...current].slice(0, 6));
   }
-  return <Panel title="Synthetic watchlist"><form onSubmit={onSubmit} className="flex gap-2"><input name="name" aria-label="Name" className="rounded border px-2 py-1" placeholder="Samira Q. Demo" /><button className="rounded bg-ink px-3 py-1 text-paper" type="submit">Screen</button></form><pre className="mt-3 text-xs">{JSON.stringify(result, null, 2)}</pre></Panel>;
+  return (
+    <Panel title="Synthetic watchlist">
+      {list.error && <ErrorText error={list.error} />}
+      <p className="text-sm">{list.data?.note}</p>
+      <ul className="my-3 text-sm">{(list.data?.items || []).map((row) => <li key={row.id}>{row.name} · {row.list_name} · human review required</li>)}</ul>
+      <form onSubmit={onSubmit} className="flex gap-2"><input name="name" aria-label="Name to screen" className="rounded border px-2 py-1" placeholder="Samira Q. Demo" /><button className="rounded bg-[#12304A] px-3 py-1 text-white" type="submit">Screen</button></form>
+      {result && <p className="mt-3 text-sm">{result.matches.length ? result.matches.map((match) => `${match.watchlist_name} similarity ${(match.score * 100).toFixed(0)}%, review required`).join("; ") : "No match at the configured threshold."} {result.note}</p>}
+      {history.length > 0 && <ul className="mt-2 text-sm">{history.map((item) => <li key={item}>{item}</li>)}</ul>}
+    </Panel>
+  );
 }
 
 export function Aml({ userId }: { userId?: string }) {
@@ -420,7 +519,15 @@ export function Admin() {
 
 export function Audit() {
   const verify = useLoad<Record<string, string | number | boolean | null>>("/api/v1/audit/verify");
-  return <Panel title="Audit chain">{verify.error && <ErrorText error={verify.error} />}<p>Hash chain {verify.data?.ok ? "matches" : "does not match"} across {String(verify.data?.checked ?? 0)} events. Hash chaining is tamper-evident in this database; it is not immutable storage.</p></Panel>;
+  const events = useLoad<{ items: Array<{ seq: number; action: string; event_hash: string }> }>("/api/v1/audit?limit=8");
+  return (
+    <Panel title="Audit chain">
+      {(verify.error || events.error) && <ErrorText error={verify.error || events.error} />}
+      {verify.loading && <p>Checking the hash chain…</p>}
+      <p>Hash chain {verify.data?.ok ? "matches" : verify.data ? "does not match" : "still loading"} across {String(verify.data?.checked ?? "…")} events. This detects a changed row. It is not immutable storage.</p>
+      <ul className="mt-3 text-sm">{(events.data?.items || []).map((row) => <li key={row.seq}>{row.seq}. {row.action} · {row.event_hash.slice(0, 12)}</li>)}</ul>
+    </Panel>
+  );
 }
 
 export function SecurityPage() {

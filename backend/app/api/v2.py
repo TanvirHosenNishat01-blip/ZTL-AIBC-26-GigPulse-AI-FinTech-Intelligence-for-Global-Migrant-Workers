@@ -314,6 +314,46 @@ def export_case(case_id: str, user: User = Depends(require_roles("analyst", "adm
     return PlainTextResponse("\n".join(lines), media_type="text/plain")
 
 
+@router.get("/watchlist")
+def watchlist(user: User = Depends(require_roles("analyst", "admin")), db: Session = Depends(get_db)):
+    from app.models.entities import WatchlistEntry
+
+    rows = db.query(WatchlistEntry).order_by(WatchlistEntry.name).all()
+    return {
+        "items": [{"id": row.id, "name": row.name, "list_name": row.list_name, "synthetic": True, "human_review": "required"} for row in rows],
+        "note": "These names are fabricated. A similarity score is not evidence of wrongdoing.",
+    }
+
+
+@router.post("/earnings")
+def create_earning(body: dict, user: User = Depends(require_roles("worker", "admin")), db: Session = Depends(get_db)):
+    from datetime import datetime
+    from app.models.entities import Earning
+
+    started = datetime.fromisoformat(str(body["started_at"]).replace("Z", "+00:00"))
+    ended = datetime.fromisoformat(str(body["ended_at"]).replace("Z", "+00:00"))
+    if ended <= started:
+        raise HTTPException(status_code=422, detail={"code": "bad_time", "message": "End time must be after the start time"})
+    row = Earning(
+        user_id=user.id,
+        platform=str(body["platform"]).lower(),
+        started_at=started,
+        ended_at=ended,
+        gross_cents=int(body["gross_cents"]),
+        tips_cents=int(body.get("tips_cents") or 0),
+        platform_fee_cents=int(body.get("platform_fee_cents") or 0),
+        fuel_cents=int(body.get("fuel_cents") or 0),
+        payout_status=str(body.get("payout_status") or "paid"),
+        payout_reference=str(body.get("payout_reference") or ""),
+        zone=str(body.get("zone") or ""),
+        source="manual",
+        business_miles=float(body.get("business_miles") or 0),
+    )
+    db.add(row)
+    db.commit()
+    return {"id": row.id}
+
+
 @router.get("/cashflow")
 def cashflow(user: User = Depends(require_roles("worker", "admin")), db: Session = Depends(get_db)):
     summary = statement_for(db, user.id)

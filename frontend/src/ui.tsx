@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { useI18n } from "./lib/i18n";
 import { riskClass } from "./lib/format";
@@ -9,19 +9,21 @@ type Item = { to: string; label: string; children?: Item[] };
 export function Shell({ children }: { children: React.ReactNode }) {
   const { language, setLanguage, t } = useI18n();
   const auth = useAuth();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
+  const location = useLocation();
+  useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const role = auth.role || "worker";
   const nav = role === "admin" ? adminNav(t) : role === "analyst" ? analystNav(t) : workerNav(t);
   return (
-    <div className="min-h-screen bg-canvas text-ink dark:bg-[#0B1220] dark:text-[#F1F5F9]">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/95 dark:border-slate-700 dark:bg-[#111C2E]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+    <div className="min-h-screen bg-[#F4F7FB] text-[#0F172A] dark:bg-[#0B1220] dark:text-[#F1F5F9]">
+      <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white dark:border-[#263548] dark:bg-[#0F172A]">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
             <NavLink to="/" className="text-lg font-semibold text-navy dark:text-white">GigPulse</NavLink>
             <p className="text-xs text-muted dark:text-slate-400">{t.demo}</p>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" className="rounded border border-line px-2 py-1 text-sm md:hidden" onClick={() => setOpen((value) => !value)}>{t.menu}</button>
+            <button type="button" className="rounded border border-[#E2E8F0] px-2 py-1 text-sm dark:border-[#263548]" onClick={() => setOpen((value) => !value)}>{open ? t.menu : t.menu}</button>
             <select aria-label={t.language} value={language} onChange={(event) => setLanguage(event.target.value as "en" | "bn" | "es")} className="rounded border border-line bg-white px-2 py-1 text-sm dark:bg-[#0B1220]">
               <option value="en">English</option>
               <option value="bn">বাংলা</option>
@@ -36,8 +38,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-4 md:grid-cols-[220px_1fr]">
-        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} md:block`}>
+      <div className="grid min-h-[calc(100vh-64px)] md:grid-cols-[240px_1fr]">
+        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} overflow-y-auto border-r border-[#E2E8F0] bg-white p-3 dark:border-[#263548] dark:bg-[#0F172A] md:block`}>
           <ul className="space-y-1 text-sm">
             {nav.map((item) => (
               <li key={item.to}>
@@ -53,7 +55,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             ))}
           </ul>
         </nav>
-        <main className="min-w-0 space-y-4">{children}</main>
+        <main className="min-w-0 space-y-4 overflow-y-auto p-4 md:p-6">{children}</main>
       </div>
     </div>
   );
@@ -95,8 +97,8 @@ function adminNav(t: Record<string, string>): Item[] {
 
 export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-xl border border-line bg-white p-4 shadow-card dark:border-slate-700 dark:bg-[#111C2E]">
-      <h1 className="mb-3 text-xl font-semibold text-navy dark:text-white">{title}</h1>
+    <section className="rounded-xl border border-[#E2E8F0] bg-white p-4 shadow-card dark:border-[#263548] dark:bg-[#162235]">
+      <h1 className="mb-3 text-2xl font-semibold text-[#12304A] dark:text-white">{title}</h1>
       {children}
     </section>
   );
