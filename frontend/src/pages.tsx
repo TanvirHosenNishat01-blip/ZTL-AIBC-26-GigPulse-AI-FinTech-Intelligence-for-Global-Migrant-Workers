@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "./auth";
 import { api } from "./lib/api";
 import { useI18n } from "./lib/i18n";
@@ -56,6 +56,7 @@ export function Dashboard() {
   const { t } = useI18n();
   const { token } = useAuth();
   const { data, error } = useLoad<Record<string, unknown>>(token ? "/api/v1/dashboard/worker" : null);
+  const trends = useLoad<{ points: Array<{ day: string; gross_cents: number; net_cents: number }> }>(token ? "/api/v1/earnings/trends?days=30" : null);
   const statement = (data?.statement || {}) as Record<string, unknown>;
   const platforms = (data?.platforms || []) as Array<{ platform: string; net: string }>;
   const safety = (data?.safety || {}) as { status?: string; guidance?: Record<string, { model?: string; disclaimer?: string }> };
@@ -76,15 +77,28 @@ export function Dashboard() {
         </div>
         {guidance && <p className="mt-3 text-sm">{guidance.model} {guidance.disclaimer}</p>}
         <p className="mt-2 text-sm text-stone-600">Duplicates excluded: {String(statement.duplicate_count ?? 0)}. Overlap minutes counted once: {String(statement.overlap_minutes ?? 0)}.</p>
-        <div className="mt-4 h-56">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={platforms}>
-              <XAxis dataKey="platform" />
-              <YAxis />
-              <Tooltip />
-              <Bar dataKey="net_cents" fill="#0f6b45" name="Net cents" />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="h-52" role="img" aria-label="Gross and net cents by day">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trends.data?.points || []}>
+                <XAxis dataKey="day" hide />
+                <YAxis />
+                <Tooltip />
+                <Line dataKey="gross_cents" name="Gross cents" stroke="#12304A" dot={false} />
+                <Line dataKey="net_cents" name="Net cents" stroke="#15803D" dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="h-52" role="img" aria-label="Net cents by platform">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={platforms}>
+                <XAxis dataKey="platform" />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey="net_cents" fill="#087F8C" name="Net cents" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       </Panel>
     </div>
@@ -259,29 +273,64 @@ export function Career() {
 
 export function Copilot() {
   const { token } = useAuth();
-  const [output, setOutput] = useState<Record<string, unknown> | null>(null);
+  const [messages, setMessages] = useState<Array<{ role: string; text: string }>>([]);
   const [error, setError] = useState("");
-  async function run(agent: string) {
+  const prompts = [
+    "How much did I actually earn?",
+    "Which shift should I work?",
+    "Why was this transaction flagged?",
+    "How much can I allocate to savings?",
+    "What is a monthly-style income range?",
+    "How can I plan a family remittance?",
+  ];
+  async function ask(text: string) {
+    setError("");
+    setMessages((current) => [...current, { role: "you", text }]);
     try {
-      setOutput(await api("/api/v1/agents/run", { method: "POST", body: JSON.stringify({ agent, input: { platform: "uber", hour: 18, dow: 5, amount_cents: 25000 } }) }, token));
+      const result = await api<{ answer: string }>("/api/v1/copilot/chat", { method: "POST", body: JSON.stringify({ message: text }) }, token);
+      setMessages((current) => [...current, { role: "assistant", text: result.answer }]);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Agent failed");
+      setError(reason instanceof Error ? reason.message : "The assistant could not answer");
     }
   }
-  const agents = ["IncomeForecastAgent", "ShiftOptimizationAgent", "ExpenseAuditAgent", "FraudDetectionAgent", "TaxPlanningAgent", "RemittancePlanningAgent", "CareerMobilityAgent", "GovernanceGuardrailAgent"];
   return (
-    <Panel title="Copilot">
-      <div className="flex flex-wrap gap-2">{agents.map((agent) => <button key={agent} type="button" className="rounded border px-2 py-1 text-sm" onClick={() => run(agent)}>{agent}</button>)}</div>
+    <Panel title="AI assistant">
+      <div className="mb-3 flex flex-wrap gap-2">{prompts.map((prompt) => <button key={prompt} type="button" className="rounded-full border border-line px-3 py-1 text-left text-sm" onClick={() => ask(prompt)}>{prompt}</button>)}</div>
+      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); const input = event.currentTarget.elements.namedItem("q") as HTMLInputElement; ask(input.value); input.value = ""; }}>
+        <input name="q" aria-label="Question" className="w-full rounded border border-line px-2 py-1" />
+        <button className="rounded bg-navy px-3 py-1 text-white" type="submit">Ask</button>
+      </form>
       {error && <ErrorText error={error} />}
-      {output && <pre className="mt-3 overflow-auto text-xs">{JSON.stringify(output, null, 2)}</pre>}
+      <ol className="mt-3 space-y-2 text-sm">{messages.map((item, index) => <li key={index} className="rounded border border-line p-2"><span className="font-semibold">{item.role === "you" ? "You" : "GigPulse"}: </span>{item.text}</li>)}</ol>
     </Panel>
   );
 }
 
 export function Memory() {
   const { token } = useAuth();
-  const { data, error } = useLoad<Record<string, unknown>>(token ? "/api/v1/privacy/export" : null);
-  return <Panel title="Account memory">{error && <ErrorText error={error} />}<pre className="overflow-auto text-xs">{JSON.stringify(data, null, 2)}</pre></Panel>;
+  const { data, error } = useLoad<Record<string, string | number>>(token ? "/api/v1/preferences" : null);
+  const [note, setNote] = useState("");
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await api("/api/v1/preferences", { method: "PUT", body: JSON.stringify({ language: form.get("language"), savings_goal_cents: Number(form.get("goal")), work_note: form.get("work"), vehicle_note: form.get("vehicle"), remittance_note: form.get("remit"), career_note: form.get("career") }) }, token);
+    setNote("Preferences saved.");
+  }
+  return (
+    <Panel title="Account memory">
+      {error && <ErrorText error={error} />}
+      <form onSubmit={onSubmit} className="grid gap-2">
+        <label>Language<select name="language" defaultValue={String(data?.language || "en")} className="ml-2 rounded border px-2 py-1"><option value="en">English</option><option value="bn">Bangla</option><option value="es">Spanish</option></select></label>
+        <label>Savings goal in cents<input name="goal" type="number" min="0" defaultValue={Number(data?.savings_goal_cents || 50000)} className="ml-2 rounded border px-2 py-1" /></label>
+        <input name="work" aria-label="Work preferences" placeholder="Work preferences" defaultValue={String(data?.work_note || "")} className="rounded border px-2 py-1" />
+        <input name="vehicle" aria-label="Vehicle" placeholder="Vehicle" defaultValue={String(data?.vehicle_note || "")} className="rounded border px-2 py-1" />
+        <input name="remit" aria-label="Remittance preferences" placeholder="Remittance preferences" defaultValue={String(data?.remittance_note || "")} className="rounded border px-2 py-1" />
+        <input name="career" aria-label="Career goals" placeholder="Career goals" defaultValue={String(data?.career_note || "")} className="rounded border px-2 py-1" />
+        <div className="flex gap-2"><button className="rounded bg-navy px-3 py-1 text-white" type="submit">Save</button><button type="button" className="rounded border px-3 py-1" onClick={async () => { await api("/api/v1/preferences/reset", { method: "POST" }, token); setNote("Demo preferences reset."); }}>Reset</button></div>
+      </form>
+      {note && <p className="mt-2 text-sm">{note}</p>}
+    </Panel>
+  );
 }
 
 export function Transactions() {
@@ -414,13 +463,80 @@ export function Pitch() {
   return <Panel title="Pitch"><ol className="list-decimal space-y-2 pl-5"><li>Gig workers see gross pay, not true net.</li><li>GigPulse separates fees, operating cost, tax reserve, and unique hours.</li><li>A trained model forecasts hourly net and is compared with a median baseline.</li><li>OR-Tools builds a week that keeps a rest day.</li><li>RiskShield scores synthetic events with rules, a forest, and an isolation forest.</li><li>An analyst records a decision. The audit hash chain records it.</li><li>Nothing here is a bank integration, a sanction screen, or a tax filing.</li></ol></Panel>;
 }
 
+export function Mileage() {
+  const { token } = useAuth();
+  const { data, error } = useLoad<{ items: Array<Record<string, string | number>> }>(token ? "/api/v1/mileage" : null);
+  const [note, setNote] = useState("");
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    await api("/api/v1/mileage", { method: "POST", body: JSON.stringify({ occurred_on: form.get("date"), miles: Number(form.get("miles")), purpose: form.get("purpose") }) }, token);
+    setNote("Mileage saved. Refresh to see it.");
+  }
+  return <Panel title="Mileage">{error && <ErrorText error={error} />}<form onSubmit={onSubmit} className="mb-3 flex flex-wrap gap-2"><input name="date" type="date" required className="rounded border px-2 py-1" /><input name="miles" type="number" min="0" step="0.1" required placeholder="Miles" className="rounded border px-2 py-1" /><input name="purpose" placeholder="Purpose" className="rounded border px-2 py-1" /><button className="rounded bg-navy px-3 py-1 text-white" type="submit">Add</button></form>{note && <p>{note}</p>}<ul>{(data?.items || []).map((row) => <li key={String(row.id)}>{row.occurred_on}: {row.miles} miles · {row.purpose}</li>)}</ul></Panel>;
+}
+
+export function Savings() {
+  const { data, error } = useLoad<Record<string, unknown>>(useAuth().token ? "/api/v1/dashboard/worker" : null);
+  const prefs = useLoad<Record<string, number>>(useAuth().token ? "/api/v1/preferences" : null);
+  const reserve = Number(data?.reserve || 0);
+  const goal = Number(prefs.data?.savings_goal_cents || 50000) / 100;
+  const progress = goal > 0 ? Math.min(100, (reserve / goal) * 100) : 0;
+  return <Panel title="Savings">{error && <ErrorText error={error} />}<p>Reserve ${reserve.toFixed(2)} of a ${goal.toFixed(2)} goal.</p><div className="mt-2 h-3 overflow-hidden rounded bg-slate-200" aria-label="Savings progress"><div className="h-full bg-pine" style={{ width: `${progress}%` }} /></div><p className="mt-2 text-sm">Progress uses true-net reserve floored at zero. It is not a bank balance.</p></Panel>;
+}
+
+export function Cashflow() {
+  const { data, error } = useLoad<Record<string, unknown>>(useAuth().token ? "/api/v1/cashflow" : null);
+  const categories = (data?.expense_categories || []) as Array<{ category: string; amount_cents: number }>;
+  return <Panel title="Cash flow">{error && <ErrorText error={error} />}<p>True net ${String(data?.true_net ?? "—")}. Tax reserve ${String(data?.tax_reserve ?? "—")}.</p><ul className="mt-2">{categories.map((row) => <li key={row.category}>{row.category}: {row.amount_cents} cents</li>)}</ul><p className="mt-2 text-sm">{String(data?.note || "")}</p></Panel>;
+}
+
+export function RiskHome() {
+  const { role, token } = useAuth();
+  const overview = useLoad<Record<string, unknown>>(token && (role === "analyst" || role === "admin") ? "/api/v1/risk/overview" : null);
+  const [replay, setReplay] = useState<string>("");
+  async function run(scenario: string) {
+    const result = await api<{ events: Array<{ risk_score: number; band: string }> }>("/api/v1/demo/replay", { method: "POST", body: JSON.stringify({ scenario }) }, token);
+    const last = result.events[result.events.length - 1];
+    setReplay(`${scenario}: score ${last.risk_score} (${last.band}). Synthetic.`);
+  }
+  if (role !== "analyst" && role !== "admin") return <Transactions />;
+  const top = (overview.data?.top_rules || []) as Array<{ name: string; count: number }>;
+  return (
+    <div className="space-y-4">
+      <Panel title="RiskShield">
+        {overview.error && <ErrorText error={overview.error} />}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat label="Transactions" value={String(overview.data?.transactions ?? "—")} />
+          <Stat label="High risk" value={String(overview.data?.high_risk ?? "—")} />
+          <Stat label="Open alerts" value={String(overview.data?.open_alerts ?? "—")} />
+          <Stat label="Open cases" value={String(overview.data?.open_cases ?? "—")} />
+          <Stat label="Resolved cases" value={String(overview.data?.resolved_cases ?? "—")} />
+          <Stat label="Recent model p95 ms" value={overview.data?.recent_model_latency_p95_ms == null ? "No sample yet" : Number(overview.data.recent_model_latency_p95_ms).toFixed(2)} />
+        </div>
+        <p className="mt-3 text-sm">Model {String(overview.data?.model_version ?? "—")}. Active rules {String(overview.data?.active_rules ?? "—")}. Every replay event is synthetic.</p>
+        <ul className="mt-2 text-sm">{top.map((row) => <li key={row.name}>{row.name}: {row.count}</li>)}</ul>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {["normal_payout", "duplicate_payout", "burst", "legitimate_repeat"].map((scenario) => <button key={scenario} type="button" className="rounded border px-2 py-1 text-sm" onClick={() => run(scenario)}>{scenario}</button>)}
+        </div>
+        {replay && <p className="mt-2 text-sm">{replay}</p>}
+      </Panel>
+      <Transactions />
+    </div>
+  );
+}
+
 export function DemoGate({ persona, children }: { persona: string; children: React.ReactNode }) {
   const auth = useAuth();
+  const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    auth.demo(persona).catch((reason: Error) => setError(reason.message));
+    let cancel = false;
+    setReady(false);
+    auth.demo(persona).then(() => { if (!cancel) setReady(true); }).catch((reason: Error) => { if (!cancel) setError(reason.message); });
+    return () => { cancel = true; };
   }, [persona]);
   if (error) return <ErrorText error={error} />;
-  if (!auth.token) return <p>Opening the synthetic {persona} demo…</p>;
+  if (!ready) return <p>Opening the synthetic {persona} demo…</p>;
   return <>{children}</>;
 }

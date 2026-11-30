@@ -4,18 +4,21 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: "#f3efe6",
-        ink: "#1c1915",
-        line: "#e4d8c4",
-        card: "#fffdf8",
-        pine: "#0f6b45",
-        sea: "#1d4e89",
-        clay: "#9a5b12",
-        brick: "#9f2d2d",
+        canvas: "#F4F7FB",
+        navy: "#12304A",
+        teal: "#087F8C",
+        pine: "#15803D",
+        clay: "#B45309",
+        brick: "#B91C1C",
+        ink: "#0F172A",
+        muted: "#475569",
+        line: "#E2E8F0",
       },
       fontFamily: {
-        sans: ["Source Sans 3", "ui-sans-serif", "system-ui"],
-        serif: ["Source Serif 4", "ui-serif", "Georgia"],
+        sans: ["Inter", "Noto Sans Bengali", "ui-sans-serif", "system-ui"],
+      },
+      boxShadow: {
+        card: "0 1px 2px rgba(15, 23, 42, 0.06)",
       },
     },
   },

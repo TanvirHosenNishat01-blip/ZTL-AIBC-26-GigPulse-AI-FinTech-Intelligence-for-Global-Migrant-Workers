@@ -1,75 +1,102 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { useEffect } from "react";
 import { useAuth } from "./auth";
 import { useI18n } from "./lib/i18n";
 import { riskClass } from "./lib/format";
 
-const links = [
-  ["Worker", [["/app", "Home"], ["/earnings", "Earnings"], ["/shift-optimizer", "Shifts"], ["/expenses", "Expenses"], ["/tax", "Tax"], ["/remittance", "Remittance"], ["/career", "Career"], ["/copilot", "Copilot"], ["/memory", "Memory"]]],
-  ["Risk", [["/risk-center", "Risk center"], ["/transactions", "Transactions"], ["/risk-analysis", "Analysis"], ["/fraud-alerts", "Alerts"], ["/aml-monitoring", "AML"], ["/watchlist", "Watchlist"], ["/cases", "Cases"], ["/rule-engine", "Rules"], ["/model-monitoring", "Models"], ["/research", "Research"]]],
-  ["Admin", [["/admin", "Admin"], ["/audit", "Audit"], ["/security", "Security"], ["/architecture", "Architecture"], ["/docs", "Docs"], ["/presentation", "Demo"], ["/pitchdeck", "Pitch"]]],
-] as const;
+type Item = { to: string; label: string; children?: Item[] };
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const { language, setLanguage, t } = useI18n();
   const auth = useAuth();
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", localStorage.getItem("gigpulse-theme") === "dark");
-  }, []);
+  const [open, setOpen] = useState(false);
+  const role = auth.role || "worker";
+  const nav = role === "admin" ? adminNav(t) : role === "analyst" ? analystNav(t) : workerNav(t);
   return (
-    <div className="min-h-screen bg-paper text-ink dark:bg-[#141611] dark:text-[#f3efe6]">
-      <header className="border-b border-line bg-card/90 dark:border-stone-700 dark:bg-[#1c1f1a]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <NavLink to="/" className="font-serif text-xl">GigPulse</NavLink>
-          <p className="text-sm text-stone-600 dark:text-stone-300">{t.demo}. Independent educational project. Not affiliated with LEADS.</p>
+    <div className="min-h-screen bg-canvas text-ink dark:bg-[#0B1220] dark:text-[#F1F5F9]">
+      <header className="sticky top-0 z-20 border-b border-line bg-white/95 dark:border-slate-700 dark:bg-[#111C2E]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          <div>
+            <NavLink to="/" className="text-lg font-semibold text-navy dark:text-white">GigPulse</NavLink>
+            <p className="text-xs text-muted dark:text-slate-400">{t.demo}</p>
+          </div>
           <div className="flex items-center gap-2">
-            <select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as "en" | "bn" | "es")} className="rounded border border-line bg-white px-2 py-1 dark:bg-stone-900">
+            <button type="button" className="rounded border border-line px-2 py-1 text-sm md:hidden" onClick={() => setOpen((value) => !value)}>{t.menu}</button>
+            <select aria-label={t.language} value={language} onChange={(event) => setLanguage(event.target.value as "en" | "bn" | "es")} className="rounded border border-line bg-white px-2 py-1 text-sm dark:bg-[#0B1220]">
               <option value="en">English</option>
               <option value="bn">বাংলা</option>
               <option value="es">Español</option>
             </select>
-            <button
-              type="button"
-              className="rounded border border-line px-2 py-1"
-              onClick={() => {
-                const next = !document.documentElement.classList.contains("dark");
-                document.documentElement.classList.toggle("dark", next);
-                localStorage.setItem("gigpulse-theme", next ? "dark" : "light");
-              }}
-            >
-              Theme
-            </button>
-            {auth.token ? (
-              <button type="button" className="rounded bg-ink px-2 py-1 text-paper" onClick={auth.logout}>{auth.name}</button>
-            ) : (
-              <NavLink to="/app" className="rounded bg-ink px-2 py-1 text-paper">Sign in</NavLink>
-            )}
+            <button type="button" className="rounded border border-line px-2 py-1 text-sm" onClick={() => {
+              const next = !document.documentElement.classList.contains("dark");
+              document.documentElement.classList.toggle("dark", next);
+              localStorage.setItem("gigpulse-theme", next ? "dark" : "light");
+            }}>{t.theme}</button>
+            {auth.token ? <button type="button" className="rounded bg-navy px-2 py-1 text-sm text-white" onClick={auth.logout}>{auth.name}</button> : <NavLink className="rounded bg-navy px-2 py-1 text-sm text-white" to="/app">{t.signIn}</NavLink>}
           </div>
         </div>
       </header>
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:grid-cols-[220px_1fr]">
-        <nav aria-label="Primary" className="space-y-4 text-sm">
-          {links.map(([group, items]) => (
-            <div key={group}>
-              <p className="mb-1 font-semibold">{group}</p>
-              <ul className="space-y-1">
-                {items.map(([to, label]) => (
-                  <li key={to}><NavLink to={to} className={({ isActive }) => `block rounded px-2 py-1 ${isActive ? "bg-ink text-paper" : "hover:bg-white dark:hover:bg-stone-800"}`}>{label}</NavLink></li>
-                ))}
-              </ul>
-            </div>
-          ))}
+      <div className="mx-auto grid max-w-6xl gap-4 px-4 py-4 md:grid-cols-[220px_1fr]">
+        <nav aria-label="Primary" className={`${open ? "block" : "hidden"} md:block`}>
+          <ul className="space-y-1 text-sm">
+            {nav.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} className={({ isActive }) => `block rounded px-3 py-2 ${isActive ? "bg-navy text-white" : "hover:bg-white dark:hover:bg-[#111C2E]"}`} onClick={() => setOpen(false)}>{item.label}</NavLink>
+                {item.children && (
+                  <ul className="ml-3 border-l border-line pl-2">
+                    {item.children.map((child) => (
+                      <li key={child.to}><NavLink to={child.to} className={({ isActive }) => `block rounded px-2 py-1 ${isActive ? "text-teal" : "text-muted dark:text-slate-400"}`} onClick={() => setOpen(false)}>{child.label}</NavLink></li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
         </nav>
-        <main className="min-w-0">{children}</main>
+        <main className="min-w-0 space-y-4">{children}</main>
       </div>
     </div>
   );
 }
 
+function workerNav(t: Record<string, string>): Item[] {
+  return [
+    { to: "/app", label: t.overview },
+    { to: "/earnings", label: t.earnings },
+    { to: "/shift-optimizer", label: t.shifts },
+    { to: "/expenses", label: t.money, children: [{ to: "/expenses", label: t.expenses }, { to: "/mileage", label: t.mileage }, { to: "/tax", label: t.tax }, { to: "/savings", label: t.savings }, { to: "/cashflow", label: t.cashflow }] },
+    { to: "/remittance", label: t.remittance },
+    { to: "/copilot", label: t.assistant },
+    { to: "/memory", label: t.more, children: [{ to: "/memory", label: t.memory }, { to: "/career", label: t.career }, { to: "/docs", label: t.docs }] },
+  ];
+}
+
+function analystNav(t: Record<string, string>): Item[] {
+  return [
+    { to: "/risk-center", label: t.riskOverview },
+    { to: "/transactions", label: t.live },
+    { to: "/fraud-alerts", label: t.alerts },
+    { to: "/cases", label: t.investigations },
+    { to: "/aml-monitoring", label: t.aml, children: [{ to: "/watchlist", label: t.watchlist }] },
+    { to: "/research", label: t.more, children: [{ to: "/model-monitoring", label: t.models }, { to: "/rule-engine", label: t.rules }, { to: "/docs", label: t.docs }] },
+  ];
+}
+
+function adminNav(t: Record<string, string>): Item[] {
+  return [
+    { to: "/admin", label: t.overview },
+    { to: "/rule-engine", label: t.rules },
+    { to: "/model-monitoring", label: t.models },
+    { to: "/admin", label: t.users },
+    { to: "/audit", label: t.audit, children: [{ to: "/security", label: t.security }] },
+    { to: "/docs", label: t.more },
+  ];
+}
+
 export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-lg border border-line bg-card p-4 dark:border-stone-700 dark:bg-[#1c1f1a]">
-      <h2 className="mb-3 font-serif text-2xl">{title}</h2>
+    <section className="rounded-xl border border-line bg-white p-4 shadow-card dark:border-slate-700 dark:bg-[#111C2E]">
+      <h1 className="mb-3 text-xl font-semibold text-navy dark:text-white">{title}</h1>
       {children}
     </section>
   );
@@ -84,13 +111,19 @@ const RISK_WORDS = {
 export function RiskBadge({ band }: { band: string | null | undefined }) {
   const { language } = useI18n();
   const key = band && band in RISK_WORDS.en ? (band as keyof (typeof RISK_WORDS)["en"]) : "clear";
-  return <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-1 text-sm ${riskClass(band)}`}><span aria-hidden="true">●</span>{RISK_WORDS[language][key]}</span>;
+  return <span className={`inline-flex items-center gap-2 rounded-full border px-2 py-0.5 text-sm ${riskClass(band)}`}><span aria-hidden="true">●</span>{RISK_WORDS[language][key]}</span>;
 }
 
 export function ErrorText({ error }: { error: string }) {
-  return <p role="alert" className="mt-3 text-brick">{error}</p>;
+  return <p role="alert" className="mt-2 text-sm text-brick">{error}</p>;
 }
 
-export function useThemeInit() {
-  return null;
+export function StaffOnly({ children }: { children: React.ReactNode }) {
+  const { role, token } = useAuth();
+  const { t } = useI18n();
+  if (!token) return <Panel title={t.signIn}><a className="text-teal" href="/app">{t.signIn}</a></Panel>;
+  if (role !== "analyst" && role !== "admin") {
+    return <Panel title={t.restricted}><p>{t.restrictedBody}</p><a className="text-teal" href="/demo-analyst">{t.openAnalyst}</a></Panel>;
+  }
+  return <>{children}</>;
 }
