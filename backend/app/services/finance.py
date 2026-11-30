@@ -170,11 +170,17 @@ def parse_earnings_csv(text: str, user_id: str) -> tuple[list[Earning], list[dic
     return created, errors
 
 
+def included_earnings(rows: list[Earning]) -> list[Earning]:
+    """Same rows the income statement keeps: drop missing payouts and later duplicates."""
+    ordered = sorted(rows, key=lambda row: (row.started_at, row.id or ""))
+    lines = lines_for(ordered)
+    duplicates = duplicate_indexes(lines)
+    return [row for index, row in enumerate(ordered) if index not in duplicates and row.payout_status != "missing"]
+
+
 def platform_breakdown(rows: list[Earning]) -> list[dict]:
     buckets: dict[str, dict] = {}
-    for row in rows:
-        if row.payout_status in {"missing", "duplicate"}:
-            continue
+    for row in included_earnings(rows):
         bucket = buckets.setdefault(row.platform, {"platform": row.platform, "gross_cents": 0, "fee_cents": 0, "expense_cents": 0, "minutes": 0})
         bucket["gross_cents"] += row.gross_cents + row.tips_cents + row.bonuses_cents
         bucket["fee_cents"] += row.platform_fee_cents
@@ -209,6 +215,8 @@ def forecast(payload: dict) -> dict:
     except ModelNotReady as exc:
         raise HTTPException(status_code=503, detail={"code": "model_not_ready", "message": str(exc)}) from exc
     hours = float(payload.get("hours") or 1)
+    if hours < 0 or hours > 60:
+        raise HTTPException(status_code=422, detail={"code": "unsafe_hours", "message": "Forecast hours must be between 0 and 60. This is not a driving schedule."})
     return {
         **prediction,
         "expected_total": prediction["hourly_net"] * hours,
@@ -340,15 +348,9 @@ def receipt_digest(content: bytes, filename: str) -> dict:
 
 
 def income_trends(db: Session, user_id: str, days: int = 30) -> dict:
-    rows = db.query(Earning).filter(Earning.user_id == user_id, Earning.payout_status == "paid").order_by(Earning.started_at.asc()).all()
-    kept_refs: set[str] = set()
+    rows = included_earnings(db.query(Earning).filter(Earning.user_id == user_id, Earning.payout_status == "paid").all())
     by_day: dict[str, dict[str, int]] = {}
     for row in rows:
-        ref = (row.payout_reference or "").strip().lower()
-        if ref and ref in kept_refs:
-            continue
-        if ref:
-            kept_refs.add(ref)
         day = row.started_at.date().isoformat()
         bucket = by_day.setdefault(day, {"gross_cents": 0, "net_cents": 0})
         gross = row.gross_cents + row.tips_cents + row.bonuses_cents

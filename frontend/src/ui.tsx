@@ -34,7 +34,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
           <div>
             <NavLink to="/" className="flex items-center gap-2 text-lg font-semibold text-[#12304A] dark:text-white"><Shield size={18} /> GigPulse</NavLink>
-            <p className="text-xs text-[#475569] dark:text-[#94A3B8]">{role} workspace · {t.demo}</p>
+            <p className="text-xs text-[#475569] dark:text-[#94A3B8]">{role === "admin" ? t.adminWorkspace : role === "analyst" ? t.analystWorkspace : t.workerWorkspace}</p>
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-2">
             <input aria-label="Search menu" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search menu" className="hidden w-40 rounded border border-[#E2E8F0] px-2 py-1 text-sm dark:border-[#263548] dark:bg-[#111C2E] md:block" />

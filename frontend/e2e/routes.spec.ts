@@ -32,6 +32,8 @@ test("dashboard stays wide after leaving the demo route", async ({ page }) => {
   const before = await page.locator(".main-content").boundingBox();
   await page.goto("/app");
   await expect(page.getByText("$4201.00")).toBeVisible();
+  await expect(page.locator("header")).toContainText("Worker workspace");
+  await expect(page.locator("header")).not.toContainText("Not a LEADS product");
   await page.screenshot({ path: "../docs/evidence/v5/app-sidebar-open.png" });
   const after = await page.locator(".main-content").boundingBox();
   expect(after?.width ?? 0).toBeGreaterThan(800);

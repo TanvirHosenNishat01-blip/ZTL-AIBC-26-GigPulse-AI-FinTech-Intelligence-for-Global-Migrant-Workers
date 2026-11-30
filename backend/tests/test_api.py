@@ -16,6 +16,14 @@ def test_login_and_worker_cannot_manage_rules(client):
     assert client.get("/api/v1/rules", headers=worker).status_code == 403
 
 
+def test_platform_gross_matches_statement(client):
+    worker = _auth(client, "worker")
+    statement = client.get("/api/v1/earnings/statement", headers=worker).json()
+    platforms = client.get("/api/v1/dashboard/worker", headers=worker).json()["platforms"]
+    assert sum(row["gross_cents"] for row in platforms) == round(float(statement["gross"]) * 100)
+    assert statement["true_net"] != statement["taxable_profit"] or statement["tax_reserve"] == "0.00"
+
+
 def test_cross_account_statement_is_blocked(client):
     worker = _auth(client, "worker")
     private = client.post("/api/v1/demo/session", json={"persona": "worker_private"}).json()
